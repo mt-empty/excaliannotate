@@ -1,0 +1,61 @@
+{
+    "folders": [
+        {
+            "path": "/workspaces/annotator"
+        }
+    ],
+    "settings": {
+        // Editor Settings
+        "editor.formatOnSave": true,
+        "editor.insertSpaces": true,
+        "editor.detectIndentation": false,
+        "[rust]": {
+            "editor.defaultFormatter": "rust-lang.rust-analyzer"
+        },
+        "[svg]": {
+            "editor.formatOnSave": false
+        },
+        "workbench.editorAssociations": {
+            "*.svg": "default"
+        },
+        "files.trimTrailingWhitespace": true,
+        "files.insertFinalNewline": true,
+        "files.trimFinalNewlines": true,
+        // SVG Settings
+        "svg.preview.background": "dark-transparent",
+        // Search Settings
+        "explorer.excludeGitIgnore": false,
+        "search.useParentIgnoreFiles": false,
+        "search.useIgnoreFiles": false,
+        // Rust Settings
+        "rust-analyzer.check.command": "clippy",
+        "rust-analyzer.cargo.features": "all",
+        // Spell Check
+        "cSpell.language": "en-au",
+        "cSpell.words": [
+        ],
+        "[markdown]": {
+            "editor.defaultFormatter": "yzhang.markdown-all-in-one"
+        },
+        "[json]": {
+            "editor.defaultFormatter": "vscode.json-language-features",
+            "editor.tabSize": 4
+        },
+        "[toml]": {
+            "editor.tabSize": 4
+        }
+    },
+    "extensions": {
+        "recommendations": [
+            "jock.svg",
+            "rust-lang.rust-analyzer",
+            "tamasfe.even-better-toml",
+            "mitsuhiko.insta",
+            "Gruntfuggly.todo-tree",
+            "streetsidesoftware.code-spell-checker-australian-english",
+            "chanhx.crabviz",
+            "wcrichton.flowistry",
+            "oderwat.indent-rainbow"
+        ]
+    }
+}
