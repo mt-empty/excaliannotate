@@ -2,9 +2,8 @@ use std::process::Command;
 use std::time::Duration;
 use tracing::{debug, error, info};
 
-const MAX_OUTPUT_SIZE: usize = 50 * 1024 * 1024; // 50MB
-
 #[derive(Debug)]
+#[allow(dead_code)]
 pub enum SingleFileError {
     CommandFailed(String),
     Timeout,
@@ -58,7 +57,7 @@ impl SingleFileRunner {
         
         let docker_image = self.docker_image.clone();
         let url = url.to_string();
-        let timeout = Duration::from_secs(self.timeout_secs);
+        let _timeout = Duration::from_secs(self.timeout_secs);
         let max_size = self.max_size_bytes;
 
         // Run in blocking task since std::process::Command is blocking

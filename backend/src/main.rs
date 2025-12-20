@@ -1,29 +1,24 @@
+mod api;
+mod config;
+mod db;
+mod error;
+mod models;
 mod singlefile;
 
 use axum::{
     extract::Query,
     http::StatusCode,
     response::IntoResponse,
-    routing::get,
+    routing::{get, post},
     Json, Router,
 };
 use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
+use tower_http::cors::{CorsLayer, Any};
 use tracing::{error, info};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 use crate::singlefile::SingleFileRunner;
-
-#[derive(Serialize)]
-struct HealthResponse {
-    status: String,
-}
-
-async fn health_handler() -> Json<HealthResponse> {
-    Json(HealthResponse {
-        status: "ok".to_string(),
-    })
-}
 
 #[derive(Deserialize)]
 struct TestSnapshotParams {
@@ -83,15 +78,37 @@ async fn main() {
     // Load environment variables
     dotenvy::dotenv().ok();
 
-    let bind_address = std::env::var("BIND_ADDRESS")
-        .unwrap_or_else(|_| "0.0.0.0:3000".to_string());
+    // Load configuration
+    let config = config::Config::from_env().expect("Failed to load configuration");
+    info!("Configuration loaded");
+
+    // Initialize database
+    let pool = db::create_pool(&config.database_url)
+        .await
+        .expect("Failed to create database pool");
+    
+    db::init_database(&pool)
+        .await
+        .expect("Failed to initialize database");
+    
+    info!("Database initialized");
 
     // Build router
     let app = Router::new()
-        .route("/health", get(health_handler))
-        .route("/test-snapshot", get(test_snapshot_handler));
+        .route("/health", get(api::health::health_handler))
+        .route("/test-snapshot", get(test_snapshot_handler))
+        .route("/api/sessions/from-url", post(api::sessions::create_session_handler))
+        .route("/api/sessions/:id", get(api::sessions::get_session_handler))
+        .route("/api/sessions/:id/annotations", post(api::sessions::save_annotations_handler))
+        .layer(
+            CorsLayer::new()
+                .allow_origin(Any)
+                .allow_methods(Any)
+                .allow_headers(Any)
+        )
+        .with_state(pool);
 
-    let addr: SocketAddr = bind_address.parse().expect("Invalid BIND_ADDRESS");
+    let addr: SocketAddr = config.bind_address.parse().expect("Invalid BIND_ADDRESS");
     info!("Starting server on {}", addr);
 
     let listener = tokio::net::TcpListener::bind(addr)
