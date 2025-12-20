@@ -46,3 +46,4 @@ yarn-error.log*
 other.gitignore
 bin/act
 samples/
+.pnpm-store
