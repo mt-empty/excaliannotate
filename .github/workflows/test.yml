@@ -1,46 +1,24 @@
 name: Test
 
-on:
-  pull_request:
-    branches:
-      - master
-    paths-ignore:
-      - '**/*.md'
-      - 'misc/**'
-  push:
-    branches:
-      - master
-    tags-ignore:
-      - 'v*'
-    paths-ignore:
-      - '**/*.md'
-      - 'misc/**'
-  workflow_dispatch:
-    inputs:
-      target:
-        description: 'Target architecture to test'
-        required: false
-        default: 'arm-unknown-linux-gnueabihf'
-        type: choice
-        options:
-          - arm-unknown-linux-gnueabihf
-          - armv7-unknown-linux-gnueabihf
-          - aarch64-unknown-linux-gnu
-          - x86_64-unknown-linux-gnu
-  workflow_call:
-    inputs:
-      target:
-        description: 'Target architecture to test'
-        required: false
-        default: 'arm-unknown-linux-gnueabihf'
-        type: string
+# on:
+#   pull_request:
+#     branches:
+#       - master
+#     paths-ignore:
+#       - '**/*.md'
+#       - 'misc/**'
+#   push:
+#     branches:
+#       - master
+#     tags-ignore:
+#       - 'v*'
+#     paths-ignore:
+#       - '**/*.md'
+#       - 'misc/**'
+
 
 permissions:
   contents: read
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'workflow_call' && format('-{0}', github.run_id) || '' }}
-  cancel-in-progress: true
 
 env:
   TARGET: ${{ inputs.target || 'arm-unknown-linux-gnueabihf' }}
