@@ -26,4 +26,7 @@ tar -xzf "$tmpdir/difft.tar.gz" -C "$tmpdir"
 sudo install -m 755 "$tmpdir"/difft /usr/local/bin/difft
 rm -rf "$tmpdir"
 
+echo "[postCreate] Installing pnpm..."
+wget -qO- https://get.pnpm.io/install.sh | ENV="$HOME/.bashrc" SHELL="$(which bash)" bash -
+
 echo "[postCreate] Done."
