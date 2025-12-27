@@ -26,7 +26,27 @@ tar -xzf "$tmpdir/difft.tar.gz" -C "$tmpdir"
 sudo install -m 755 "$tmpdir"/difft /usr/local/bin/difft
 rm -rf "$tmpdir"
 
-echo "[postCreate] Installing pnpm..."
-wget -qO- https://get.pnpm.io/install.sh | ENV="$HOME/.bashrc" SHELL="$(which bash)" bash -
+echo "[postCreate] Installing fnm, Node.js 24, and pnpm..."
+
+# Download and install fnm:
+curl -o- https://fnm.vercel.app/install | bash
+
+# Load fnm into the current shell session:
+export PATH="$HOME/.local/share/fnm:$PATH"
+eval "$(fnm env)"
+
+# Download and install Node.js:
+fnm install 24
+
+# Verify the Node.js version:
+node -v # Should print "v24.12.0".
+
+# Download and install pnpm:
+corepack enable pnpm
+
+# Verify pnpm version:
+pnpm -v
+
 
 echo "[postCreate] Done."
+
