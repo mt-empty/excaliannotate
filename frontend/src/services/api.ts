@@ -8,16 +8,36 @@ export interface CreateSessionResponse {
   session_id: string;
 }
 
+export interface HighlightAnnotation {
+  type: 'highlight';
+  id: string;
+  color: string;
+  text: string;
+  selector: {
+    exact: string;
+    prefix: string;
+    suffix: string;
+    blockSelector: string;
+  };
+}
+
+export interface DrawingAnnotation {
+  type: 'drawing';
+  canvas: string;
+}
+
+export type Annotation = HighlightAnnotation | DrawingAnnotation;
+
 export interface GetSessionResponse {
   session_id: string;
   original_url: string;
   html_snapshot: string;
-  annotations: unknown[];
+  annotations: Annotation[];
   created_at: string;
 }
 
 export interface SaveAnnotationsRequest {
-  annotations: unknown[];
+  annotations: Annotation[];
 }
 
 export interface SaveAnnotationsResponse {
@@ -78,7 +98,7 @@ class ApiClient {
 
   async saveAnnotations(
     sessionId: string,
-    annotations: unknown[]
+    annotations: Annotation[]
   ): Promise<SaveAnnotationsResponse> {
     return this.request<SaveAnnotationsResponse>(
       `/api/sessions/${sessionId}/annotations`,

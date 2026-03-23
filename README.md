@@ -59,3 +59,13 @@ pnpm run dev
 ## Environment Variables
 
 See `.env.example` for configuration options.
+
+
+# Blog page annotator
+
+* Highlighting
+* Note
+* Drawing
+
+# Features
+* a question mark icon at the bottom right to show information about the website
