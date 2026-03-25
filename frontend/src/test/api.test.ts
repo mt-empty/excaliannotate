@@ -1,0 +1,120 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { ApiClient } from '../services/api';
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function mockFetch(body: unknown, status = 200) {
+  return vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  );
+}
+
+// Use a base URL of '' so request paths are easy to assert
+let client: ApiClient;
+beforeEach(() => {
+  client = new ApiClient('');
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+// ─── createSession ────────────────────────────────────────────────────────────
+
+describe('ApiClient.createSession', () => {
+  it('returns typed data for a valid response', async () => {
+    mockFetch({ session_id: 'abc-1' });
+    const result = await client.createSession('https://example.com');
+    expect(result.session_id).toBe('abc-1');
+  });
+
+  it('sends a POST to /api/sessions/from-url with the url in the body', async () => {
+    const spy = mockFetch({ session_id: 'abc-2' });
+    await client.createSession('https://example.com');
+    expect(spy).toHaveBeenCalledOnce();
+    const [url, init] = spy.mock.calls[0];
+    expect(url).toBe('/api/sessions/from-url');
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(init?.body as string)).toEqual({ url: 'https://example.com' });
+  });
+
+  it('throws with the backend error message on HTTP 4xx', async () => {
+    mockFetch({ error: 'Invalid URL provided' }, 422);
+    await expect(client.createSession('not-a-url')).rejects.toThrow('Invalid URL provided');
+  });
+
+  it('rejects with a Zod error when session_id is missing', async () => {
+    mockFetch({ wrong_field: 'oops' });
+    await expect(client.createSession('https://example.com')).rejects.toThrow();
+  });
+});
+
+// ─── getSession ───────────────────────────────────────────────────────────────
+
+describe('ApiClient.getSession', () => {
+  const validSession = {
+    session_id: 'sess-1',
+    original_url: 'https://example.com',
+    html_snapshot: '<html></html>',
+    annotations: [],
+    created_at: '2026-01-01T00:00:00Z',
+  };
+
+  it('returns typed data for a valid response', async () => {
+    mockFetch(validSession);
+    const result = await client.getSession('sess-1');
+    expect(result.session_id).toBe('sess-1');
+    expect(result.annotations).toEqual([]);
+  });
+
+  it('sends a GET to /api/sessions/:id', async () => {
+    const spy = mockFetch(validSession);
+    await client.getSession('sess-1');
+    const [url, init] = spy.mock.calls[0];
+    expect(url).toBe('/api/sessions/sess-1');
+    expect(init?.method).toBeUndefined(); // default GET
+  });
+
+  it('throws when the response is missing original_url', async () => {
+    const { original_url: _, ...broken } = validSession;
+    mockFetch(broken);
+    await expect(client.getSession('sess-1')).rejects.toThrow();
+  });
+
+  it('throws when annotations contains an invalid type', async () => {
+    mockFetch({ ...validSession, annotations: [{ type: 'bogus' }] });
+    await expect(client.getSession('sess-1')).rejects.toThrow();
+  });
+});
+
+// ─── saveAnnotations ──────────────────────────────────────────────────────────
+
+describe('ApiClient.saveAnnotations', () => {
+  it('returns { ok: true } for a valid response without share_url', async () => {
+    mockFetch({ ok: true });
+    const result = await client.saveAnnotations('sess-1', []);
+    expect(result.ok).toBe(true);
+    expect(result.share_url).toBeUndefined();
+  });
+
+  it('returns share_url when backend provides it', async () => {
+    mockFetch({ ok: true, share_url: 'https://share.example.com/abc' });
+    const result = await client.saveAnnotations('sess-1', []);
+    expect(result.share_url).toBe('https://share.example.com/abc');
+  });
+
+  it('throws when ok field is missing', async () => {
+    mockFetch({ share_url: 'https://share.example.com/abc' });
+    await expect(client.saveAnnotations('sess-1', [])).rejects.toThrow();
+  });
+
+  it('sends annotations in the POST body', async () => {
+    const spy = mockFetch({ ok: true });
+    const ann = { type: 'drawing' as const, canvas: '{}' };
+    await client.saveAnnotations('sess-1', [ann]);
+    const body = JSON.parse(spy.mock.calls[0][1]?.body as string);
+    expect(body.annotations).toEqual([ann]);
+  });
+});
