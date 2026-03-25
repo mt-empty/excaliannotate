@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { z } from 'zod';
 import { apiClient } from '../services/api';
+
+const urlSchema = z.url('Please include a scheme, e.g. https://example.com');
 
 export default function LandingPage() {
   const [url, setUrl] = useState('');
@@ -17,18 +20,16 @@ export default function LandingPage() {
       return;
     }
 
-    // Basic URL validation
-    try {
-      new URL(url);
-    } catch {
-      setError('Please enter a valid URL');
+    const parsed = urlSchema.safeParse(url.trim());
+    if (!parsed.success) {
+      setError(parsed.error.issues[0].message);
       return;
     }
 
     setLoading(true);
 
     try {
-      const response = await apiClient.createSession(url);
+      const response = await apiClient.createSession(parsed.data);
       navigate(`/annotate/${response.session_id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create session');

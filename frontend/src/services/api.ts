@@ -1,49 +1,21 @@
+import { z } from 'zod';
+import {
+  GetSessionResponseSchema,
+  CreateSessionResponseSchema,
+  SaveAnnotationsResponseSchema,
+} from './schemas';
+
+// Re-export all types so existing imports keep working
+export type {
+  HighlightAnnotation,
+  DrawingAnnotation,
+  Annotation,
+  GetSessionResponse,
+  CreateSessionResponse,
+  SaveAnnotationsResponse,
+} from './schemas';
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
-
-export interface CreateSessionRequest {
-  url: string;
-}
-
-export interface CreateSessionResponse {
-  session_id: string;
-}
-
-export interface HighlightAnnotation {
-  type: 'highlight';
-  id: string;
-  color: string;
-  text: string;
-  selector: {
-    exact: string;
-    prefix: string;
-    suffix: string;
-    blockSelector: string;
-  };
-}
-
-export interface DrawingAnnotation {
-  type: 'drawing';
-  canvas: string;
-}
-
-export type Annotation = HighlightAnnotation | DrawingAnnotation;
-
-export interface GetSessionResponse {
-  session_id: string;
-  original_url: string;
-  html_snapshot: string;
-  annotations: Annotation[];
-  created_at: string;
-}
-
-export interface SaveAnnotationsRequest {
-  annotations: Annotation[];
-}
-
-export interface SaveAnnotationsResponse {
-  ok: boolean;
-  share_url?: string;
-}
 
 export interface ApiError {
   error: string;
@@ -58,10 +30,11 @@ class ApiClient {
 
   private async request<T>(
     endpoint: string,
-    options?: RequestInit
+    options?: RequestInit,
+    schema?: z.ZodType<T>,
   ): Promise<T> {
     const url = `${this.baseUrl}${endpoint}`;
-    
+
     try {
       const response = await fetch(url, {
         ...options,
@@ -76,7 +49,8 @@ class ApiClient {
         throw new Error(error.error || `HTTP ${response.status}`);
       }
 
-      return await response.json();
+      const data = await response.json();
+      return schema ? schema.parse(data) : (data as T);
     } catch (error) {
       if (error instanceof Error) {
         throw error;
@@ -85,27 +59,25 @@ class ApiClient {
     }
   }
 
-  async createSession(url: string): Promise<CreateSessionResponse> {
-    return this.request<CreateSessionResponse>('/api/sessions/from-url', {
+  async createSession(url: string) {
+    return this.request('/api/sessions/from-url', {
       method: 'POST',
       body: JSON.stringify({ url }),
-    });
+    }, CreateSessionResponseSchema);
   }
 
-  async getSession(sessionId: string): Promise<GetSessionResponse> {
-    return this.request<GetSessionResponse>(`/api/sessions/${sessionId}`);
+  async getSession(sessionId: string) {
+    return this.request(`/api/sessions/${sessionId}`, undefined, GetSessionResponseSchema);
   }
 
-  async saveAnnotations(
-    sessionId: string,
-    annotations: Annotation[]
-  ): Promise<SaveAnnotationsResponse> {
-    return this.request<SaveAnnotationsResponse>(
+  async saveAnnotations(sessionId: string, annotations: import('./schemas').Annotation[]) {
+    return this.request(
       `/api/sessions/${sessionId}/annotations`,
       {
         method: 'POST',
         body: JSON.stringify({ annotations }),
-      }
+      },
+      SaveAnnotationsResponseSchema,
     );
   }
 
