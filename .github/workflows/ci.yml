@@ -1,0 +1,274 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - master
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'docker-compose.yml'
+      - '.github/workflows/**'
+  push:
+    branches:
+      - master
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'docker-compose.yml'
+      - '.github/workflows/**'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend-quality:
+    name: Backend Quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: backend
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@v1
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+
+      - name: Cache Rust artifacts
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+
+      - name: Run cargo fmt
+        run: cargo fmt -- --check 2>&1 | tee /tmp/backend-quality-fmt.log
+
+      - name: Run cargo check
+        run: cargo check 2>&1 | tee /tmp/backend-quality-check.log
+
+      - name: Run cargo clippy
+        run: cargo clippy -- -D warnings 2>&1 | tee /tmp/backend-quality-clippy.log
+
+      - name: Upload backend quality logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-quality-logs
+          path: |
+            /tmp/backend-quality-fmt.log
+            /tmp/backend-quality-check.log
+            /tmp/backend-quality-clippy.log
+          if-no-files-found: ignore
+
+  backend-test:
+    name: Backend Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: backend-quality
+    defaults:
+      run:
+        shell: bash
+        working-directory: backend
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@v1
+        with:
+          toolchain: stable
+
+      - name: Cache Rust artifacts
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+
+      - name: Run cargo test
+        env:
+          RUN_MODE: test
+          TZ: Australia/Melbourne
+        run: cargo test -- --nocapture 2>&1 | tee /tmp/backend-test.log
+
+      - name: Upload backend test logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-logs
+          path: /tmp/backend-test.log
+          if-no-files-found: ignore
+
+  backend-smoke:
+    name: Backend HTTP Smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: backend-test
+    defaults:
+      run:
+        shell: bash
+        working-directory: backend
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@v1
+        with:
+          toolchain: stable
+
+      - name: Cache Rust artifacts
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+
+      - name: Start backend in background
+        run: |
+          RUN_MODE=test TZ=Australia/Melbourne cargo run > /tmp/backend-smoke.log 2>&1 &
+          echo $! > /tmp/backend-smoke.pid
+
+      - name: Wait for health endpoint
+        run: |
+          for i in {1..30}; do
+            if curl --silent --fail http://127.0.0.1:3000/health > /tmp/backend-health.json; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Backend did not become healthy in time" >&2
+          exit 1
+
+      - name: Stop backend
+        if: always()
+        run: |
+          if [[ -f /tmp/backend-smoke.pid ]]; then
+            kill "$(cat /tmp/backend-smoke.pid)" || true
+            wait "$(cat /tmp/backend-smoke.pid)" 2>/dev/null || true
+          fi
+
+      - name: Upload backend smoke logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-smoke-logs
+          path: |
+            /tmp/backend-smoke.log
+            /tmp/backend-health.json
+          if-no-files-found: ignore
+
+  frontend-quality:
+    name: Frontend Quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: frontend
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run frontend lint
+        run: pnpm lint 2>&1 | tee /tmp/frontend-lint.log
+
+      - name: Run frontend build
+        run: pnpm build 2>&1 | tee /tmp/frontend-build.log
+
+      - name: Upload frontend quality logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-quality-logs
+          path: |
+            /tmp/frontend-lint.log
+            /tmp/frontend-build.log
+          if-no-files-found: ignore
+
+  frontend-test:
+    name: Frontend Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: frontend-quality
+    defaults:
+      run:
+        shell: bash
+        working-directory: frontend
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run frontend tests
+        run: pnpm test 2>&1 | tee /tmp/frontend-test.log
+
+      - name: Upload frontend test logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-test-logs
+          path: /tmp/frontend-test.log
+          if-no-files-found: ignore
+
+  docker-smoke:
+    name: Docker Smoke Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Build backend Docker image
+        run: docker build -t annotator-backend-ci ./backend 2>&1 | tee /tmp/docker-smoke.log
+
+      - name: Upload docker smoke logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-smoke-logs
+          path: /tmp/docker-smoke.log
+          if-no-files-found: ignore
