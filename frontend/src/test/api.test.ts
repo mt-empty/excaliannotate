@@ -78,7 +78,8 @@ describe('ApiClient.getSession', () => {
   });
 
   it('throws when the response is missing original_url', async () => {
-    const { original_url: _, ...broken } = validSession;
+    const { original_url: omittedOriginalUrl, ...broken } = validSession;
+    expect(omittedOriginalUrl).toBe(validSession.original_url);
     mockFetch(broken);
     await expect(client.getSession('sess-1')).rejects.toThrow();
   });

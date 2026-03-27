@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import Konva from 'konva';
 import { stripCsp, HIGHLIGHT_CSS } from '../lib/annotate-utils';
@@ -20,8 +20,7 @@ export function useIframeAnnotator({
   onRestored,
   onSelectionChange,
 }: UseIframeAnnotatorParams) {
-  const [blobUrl, setBlobUrl] = useState<string | null>(null);
-  const [iframeReady, setIframeReady] = useState(false);
+  const [loadedBlobUrl, setLoadedBlobUrl] = useState<string | null>(null);
   const [konvaReady, setKonvaReady] = useState(false);
 
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -37,23 +36,28 @@ export function useIframeAnnotator({
   // Replaces the ad-hoc _removeSelectionListener DOM property
   const selectionCleanupRef = useRef<(() => void) | null>(null);
 
-  // Generate blob URL when snapshot arrives; strip CSP, revoke on cleanup
-  useEffect(() => {
-    if (!session?.html_snapshot) return;
-    const clean = stripCsp(session.html_snapshot);
+  const htmlSnapshot = session?.html_snapshot ?? null;
+
+  const blobUrl = useMemo(() => {
+    if (!htmlSnapshot) return null;
+    const clean = stripCsp(htmlSnapshot);
     const blob = new Blob([clean], { type: 'text/html' });
-    const url = URL.createObjectURL(blob);
-    setIframeReady(false);
-    setBlobUrl(url);
-    return () => { URL.revokeObjectURL(url); };
-  }, [session?.html_snapshot]);
+    return URL.createObjectURL(blob);
+  }, [htmlSnapshot]);
+
+  const iframeReady = blobUrl !== null && blobUrl === loadedBlobUrl;
+
+  useEffect(() => {
+    if (!blobUrl) return;
+    return () => { URL.revokeObjectURL(blobUrl); };
+  }, [blobUrl]);
 
   // Disconnect ResizeObserver on unmount
   useEffect(() => {
     return () => { resizeObserverRef.current?.disconnect(); };
   }, []);
 
-  const handleIframeLoad = useCallback(() => {
+  const handleIframeLoad = () => {
     const iframe = iframeRef.current;
     if (!iframe?.contentDocument || !iframe?.contentWindow) return;
 
@@ -132,7 +136,7 @@ export function useIframeAnnotator({
     konvaStageRef.current = stage;
     konvaLayerRef.current = layer;
     setKonvaReady(true);
-    setIframeReady(true);
+    setLoadedBlobUrl(blobUrl);
 
     // Sync tab title from iframe document
     const iframeTitle = iframeDoc.title;
@@ -166,7 +170,7 @@ export function useIframeAnnotator({
 
     // Notify orchestrator with restored data so hooks can sync their state
     onRestored(savedHighlights, restoredShapeCount);
-  }, [onRestored, onSelectionChange]);
+  };
 
   return {
     blobUrl,

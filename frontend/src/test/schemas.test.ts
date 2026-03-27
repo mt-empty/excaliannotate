@@ -50,12 +50,14 @@ describe('HighlightAnnotationSchema', () => {
   });
 
   it('rejects missing selector fields', () => {
-    const { selector: _, ...noSelector } = validHighlight;
+    const { selector: omittedSelector, ...noSelector } = validHighlight;
+    expect(omittedSelector).toEqual(validHighlight.selector);
     expect(() => HighlightAnnotationSchema.parse(noSelector)).toThrow();
   });
 
   it('rejects missing id', () => {
-    const { id: _, ...noId } = validHighlight;
+    const { id: omittedId, ...noId } = validHighlight;
+    expect(omittedId).toBe(validHighlight.id);
     expect(() => HighlightAnnotationSchema.parse(noId)).toThrow();
   });
 });
@@ -105,7 +107,8 @@ describe('GetSessionResponseSchema', () => {
   });
 
   it('rejects missing original_url', () => {
-    const { original_url: _, ...missing } = validSession;
+    const { original_url: omittedOriginalUrl, ...missing } = validSession;
+    expect(omittedOriginalUrl).toBe(validSession.original_url);
     expect(() => GetSessionResponseSchema.parse(missing)).toThrow();
   });
 

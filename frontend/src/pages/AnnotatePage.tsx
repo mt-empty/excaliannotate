@@ -52,8 +52,28 @@ export default function AnnotatePage() {
     pushUndo,
   });
 
-  // Bind after drawing hook initialises
-  setDrawingShapeCountRef.current = drawing.setDrawingShapeCount;
+  const {
+    blobUrl,
+    iframeRef,
+    konvaStageRef,
+    konvaLayerRef,
+    iframeReady,
+    konvaReady,
+    handleIframeLoad,
+  } = iframe;
+
+  const {
+    mode,
+    setMode,
+    strokeColor,
+    setStrokeColor,
+    drawingShapeCount,
+    setDrawingShapeCount,
+  } = drawing;
+
+  useEffect(() => {
+    setDrawingShapeCountRef.current = setDrawingShapeCount;
+  }, [setDrawingShapeCount]);
 
   // ── Session load ───────────────────────────────────────────────────────────
 
@@ -76,16 +96,16 @@ export default function AnnotatePage() {
         return;
       }
       switch (e.key) {
-        case 'p': drawing.setMode('pen'); break;
-        case 'r': drawing.setMode('rect'); break;
-        case 'a': drawing.setMode('arrow'); break;
-        case 'h': drawing.setMode('highlight'); break;
-        case 'Escape': drawing.setMode('read'); break;
+        case 'p': setMode('pen'); break;
+        case 'r': setMode('rect'); break;
+        case 'a': setMode('arrow'); break;
+        case 'h': setMode('highlight'); break;
+        case 'Escape': setMode('read'); break;
       }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [drawing]);
+  }, [setMode]);
 
   // ── Save ───────────────────────────────────────────────────────────────────
 
@@ -94,11 +114,11 @@ export default function AnnotatePage() {
     setSaveStatus('saving');
     try {
       const annotations: Annotation[] = [...highlight.highlights];
-      if (iframe.konvaStageRef.current && iframe.konvaLayerRef.current &&
-          iframe.konvaLayerRef.current.getChildren().length > 0) {
+      if (konvaStageRef.current && konvaLayerRef.current &&
+          konvaLayerRef.current.getChildren().length > 0) {
         const drawingAnn: DrawingAnnotation = {
           type: 'drawing',
-          canvas: iframe.konvaStageRef.current.toJSON(),
+          canvas: konvaStageRef.current.toJSON(),
         };
         annotations.push(drawingAnn);
       }
@@ -109,7 +129,7 @@ export default function AnnotatePage() {
       setSaveStatus('error');
       setTimeout(() => setSaveStatus('idle'), 3000);
     }
-  }, [sessionId, highlight.highlights, iframe.konvaStageRef, iframe.konvaLayerRef]);
+  }, [sessionId, highlight.highlights, konvaLayerRef, konvaStageRef]);
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
@@ -148,12 +168,12 @@ export default function AnnotatePage() {
   return (
     <div className="min-h-screen bg-gray-100 flex flex-col">
       <AnnotateToolbar
-        mode={drawing.mode}
-        setMode={drawing.setMode}
-        konvaReady={iframe.konvaReady}
-        strokeColor={drawing.strokeColor}
-        setStrokeColor={drawing.setStrokeColor}
-        drawingShapeCount={drawing.drawingShapeCount}
+        mode={mode}
+        setMode={setMode}
+        konvaReady={konvaReady}
+        strokeColor={strokeColor}
+        setStrokeColor={setStrokeColor}
+        drawingShapeCount={drawingShapeCount}
         activeColor={highlight.activeColor}
         setActiveColor={highlight.setActiveColor}
         hasPendingSelection={highlight.hasPendingSelection}
@@ -170,12 +190,12 @@ export default function AnnotatePage() {
       <div className="flex-1 overflow-auto bg-gray-100">
         <div className="max-w-7xl mx-auto p-4">
           <div className="bg-white rounded-lg shadow-lg overflow-hidden relative">
-            {!iframe.iframeReady && iframe.blobUrl && <AnnotateSkeleton />}
-            {iframe.blobUrl ? (
+            {!iframeReady && blobUrl && <AnnotateSkeleton />}
+            {blobUrl ? (
               <iframe
-                ref={iframe.iframeRef}
-                src={iframe.blobUrl}
-                onLoad={iframe.handleIframeLoad}
+                ref={iframeRef}
+                src={blobUrl}
+                onLoad={handleIframeLoad}
                 title="Page Snapshot"
                 style={{ width: '100%', border: 'none', display: 'block', minHeight: '200px' }}
               />

@@ -65,7 +65,7 @@ impl SingleFileRunner {
             debug!("Running docker command with image: {}", docker_image);
 
             let output = Command::new("docker")
-                .args(&["run", "--rm", "--network", "host", &docker_image, &url])
+                .args(["run", "--rm", "--network", "host", &docker_image, &url])
                 .output()
                 .map_err(|e| SingleFileError::CommandFailed(e.to_string()))?;
 

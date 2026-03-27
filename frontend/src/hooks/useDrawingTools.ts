@@ -31,13 +31,14 @@ export function useDrawingTools({
   useEffect(() => {
     const stage = konvaStageRef.current;
     const layer = konvaLayerRef.current;
-    const host = iframeDocRef.current?.getElementById('__konva-host');
+    const iframeDoc = iframeDocRef.current;
+    const host = iframeDoc?.getElementById('__konva-host');
     if (!stage || !layer) return;
 
     const isDrawMode = mode === 'pen' || mode === 'rect' || mode === 'arrow';
     if (host) host.style.pointerEvents = isDrawMode ? 'auto' : 'none';
-    if (iframeDocRef.current) {
-      iframeDocRef.current.body.style.userSelect = isDrawMode ? 'none' : '';
+    if (iframeDoc) {
+      iframeDoc.body.style.userSelect = isDrawMode ? 'none' : '';
     }
 
     if (!isDrawMode) return;
@@ -126,7 +127,7 @@ export function useDrawingTools({
       stage.off('mousemove touchmove', onMouseMove);
       stage.off('mouseup touchend', onMouseUp);
       if (host) host.style.pointerEvents = 'none';
-      if (iframeDocRef.current) iframeDocRef.current.body.style.userSelect = '';
+      if (iframeDoc) iframeDoc.body.style.userSelect = '';
     };
   }, [mode, strokeColor, konvaReady, konvaStageRef, konvaLayerRef, iframeDocRef, pushUndo]);
 
