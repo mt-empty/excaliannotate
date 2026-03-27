@@ -1,6 +1,6 @@
-use sqlx::{SqlitePool, sqlite::SqlitePoolOptions, Row};
-use crate::models::Session;
 use crate::error::AppError;
+use crate::models::Session;
+use sqlx::{sqlite::SqlitePoolOptions, Row, SqlitePool};
 
 pub async fn create_pool(database_url: &str) -> Result<SqlitePool, sqlx::Error> {
     SqlitePoolOptions::new()
@@ -27,10 +27,7 @@ pub async fn init_database(pool: &SqlitePool) -> Result<(), sqlx::Error> {
     Ok(())
 }
 
-pub async fn create_session(
-    pool: &SqlitePool,
-    session: &Session,
-) -> Result<(), AppError> {
+pub async fn create_session(pool: &SqlitePool, session: &Session) -> Result<(), AppError> {
     sqlx::query(
         r#"
         INSERT INTO sessions (id, original_url, html_snapshot, annotations_json)
@@ -47,32 +44,30 @@ pub async fn create_session(
     Ok(())
 }
 
-pub async fn get_session(
-    pool: &SqlitePool,
-    session_id: &str,
-) -> Result<Session, AppError> {
+pub async fn get_session(pool: &SqlitePool, session_id: &str) -> Result<Session, AppError> {
     let row = sqlx::query(
         r#"
         SELECT id, original_url, html_snapshot, annotations_json, created_at
         FROM sessions
         WHERE id = ?
-        "#
+        "#,
     )
     .bind(session_id)
     .fetch_optional(pool)
     .await?;
 
     match row {
-        Some(row) => {
-            Ok(Session {
-                id: row.get("id"),
-                original_url: row.get("original_url"),
-                html_snapshot: row.get("html_snapshot"),
-                annotations_json: row.get("annotations_json"),
-                created_at: row.get("created_at"),
-            })
-        }
-        None => Err(AppError::NotFound(format!("Session {} not found", session_id))),
+        Some(row) => Ok(Session {
+            id: row.get("id"),
+            original_url: row.get("original_url"),
+            html_snapshot: row.get("html_snapshot"),
+            annotations_json: row.get("annotations_json"),
+            created_at: row.get("created_at"),
+        }),
+        None => Err(AppError::NotFound(format!(
+            "Session {} not found",
+            session_id
+        ))),
     }
 }
 
@@ -94,7 +89,10 @@ pub async fn update_annotations(
     .await?;
 
     if result.rows_affected() == 0 {
-        return Err(AppError::NotFound(format!("Session {} not found", session_id)));
+        return Err(AppError::NotFound(format!(
+            "Session {} not found",
+            session_id
+        )));
     }
 
     Ok(())

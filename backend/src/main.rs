@@ -6,19 +6,42 @@ mod models;
 mod singlefile;
 
 use axum::{
+    body::Body,
     extract::Query,
-    http::StatusCode,
-    response::IntoResponse,
+    http::{Request, StatusCode},
+    middleware::{self, Next},
+    response::{IntoResponse, Response},
     routing::{get, post},
     Json, Router,
 };
 use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
-use tower_http::cors::{CorsLayer, Any};
+use std::time::Instant;
+use tower_http::cors::{Any, CorsLayer};
 use tracing::{error, info};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 use crate::singlefile::SingleFileRunner;
+
+/// Middleware to log request timing
+async fn timing_middleware(req: Request<Body>, next: Next) -> Response {
+    let start = Instant::now();
+    let method = req.method().clone();
+    let uri = req.uri().clone();
+
+    let response = next.run(req).await;
+
+    let duration = start.elapsed();
+    info!(
+        method = %method,
+        uri = %uri,
+        status = %response.status(),
+        duration_ms = %duration.as_millis(),
+        "Request processed"
+    );
+
+    response
+}
 
 #[derive(Deserialize)]
 struct TestSnapshotParams {
@@ -32,11 +55,9 @@ struct TestSnapshotResponse {
     message: String,
 }
 
-async fn test_snapshot_handler(
-    Query(params): Query<TestSnapshotParams>,
-) -> impl IntoResponse {
+async fn test_snapshot_handler(Query(params): Query<TestSnapshotParams>) -> impl IntoResponse {
     let runner = SingleFileRunner::new();
-    
+
     match runner.capture_snapshot(&params.url).await {
         Ok(html) => {
             let length = html.len();
@@ -86,25 +107,32 @@ async fn main() {
     let pool = db::create_pool(&config.database_url)
         .await
         .expect("Failed to create database pool");
-    
+
     db::init_database(&pool)
         .await
         .expect("Failed to initialize database");
-    
+
     info!("Database initialized");
 
     // Build router
     let app = Router::new()
         .route("/health", get(api::health::health_handler))
         .route("/test-snapshot", get(test_snapshot_handler))
-        .route("/api/sessions/from-url", post(api::sessions::create_session_handler))
+        .route(
+            "/api/sessions/from-url",
+            post(api::sessions::create_session_handler),
+        )
         .route("/api/sessions/:id", get(api::sessions::get_session_handler))
-        .route("/api/sessions/:id/annotations", post(api::sessions::save_annotations_handler))
+        .route(
+            "/api/sessions/:id/annotations",
+            post(api::sessions::save_annotations_handler),
+        )
+        .layer(middleware::from_fn(timing_middleware))
         .layer(
             CorsLayer::new()
                 .allow_origin(Any)
                 .allow_methods(Any)
-                .allow_headers(Any)
+                .allow_headers(Any),
         )
         .with_state(pool);
 
@@ -115,7 +143,5 @@ async fn main() {
         .await
         .expect("Failed to bind to address");
 
-    axum::serve(listener, app)
-        .await
-        .expect("Server failed");
+    axum::serve(listener, app).await.expect("Server failed");
 }

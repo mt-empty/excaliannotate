@@ -15,8 +15,7 @@ impl Config {
         Ok(Config {
             database_url: env::var("DATABASE_URL")
                 .unwrap_or_else(|_| "sqlite://data/annotator.db".to_string()),
-            bind_address: env::var("BIND_ADDRESS")
-                .unwrap_or_else(|_| "0.0.0.0:3000".to_string()),
+            bind_address: env::var("BIND_ADDRESS").unwrap_or_else(|_| "0.0.0.0:3000".to_string()),
             singlefile_image: env::var("SINGLEFILE_IMAGE")
                 .unwrap_or_else(|_| "capsulecode/singlefile:latest".to_string()),
             singlefile_timeout_secs: env::var("SINGLEFILE_TIMEOUT_SECS")

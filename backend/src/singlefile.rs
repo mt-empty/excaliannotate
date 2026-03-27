@@ -34,12 +34,12 @@ impl SingleFileRunner {
     pub fn new() -> Self {
         let docker_image = std::env::var("SINGLEFILE_IMAGE")
             .unwrap_or_else(|_| "capsulecode/singlefile:latest".to_string());
-        
+
         let timeout_secs = std::env::var("SINGLEFILE_TIMEOUT_SECS")
             .ok()
             .and_then(|s| s.parse().ok())
             .unwrap_or(30);
-        
+
         let max_size_mb = std::env::var("MAX_SNAPSHOT_SIZE_MB")
             .ok()
             .and_then(|s| s.parse::<usize>().ok())
@@ -54,7 +54,7 @@ impl SingleFileRunner {
 
     pub async fn capture_snapshot(&self, url: &str) -> Result<String, SingleFileError> {
         info!("Capturing snapshot for URL: {}", url);
-        
+
         let docker_image = self.docker_image.clone();
         let url = url.to_string();
         let _timeout = Duration::from_secs(self.timeout_secs);
@@ -63,15 +63,9 @@ impl SingleFileRunner {
         // Run in blocking task since std::process::Command is blocking
         let result = tokio::task::spawn_blocking(move || {
             debug!("Running docker command with image: {}", docker_image);
-            
+
             let output = Command::new("docker")
-                .args(&[
-                    "run",
-                    "--rm",
-                    "--network", "host",
-                    &docker_image,
-                    &url,
-                ])
+                .args(&["run", "--rm", "--network", "host", &docker_image, &url])
                 .output()
                 .map_err(|e| SingleFileError::CommandFailed(e.to_string()))?;
 

@@ -53,7 +53,8 @@ fn validate_url(url: &str) -> Result<(), AppError> {
             || host.starts_with("169.254.") // Link-local
             || host == "[::1]" // IPv6 localhost
             || host.starts_with("fd") // IPv6 private
-            || host.starts_with("fc") // IPv6 private
+            || host.starts_with("fc")
+        // IPv6 private
         {
             return Err(AppError::InvalidUrl(
                 "Access to private IP ranges is not allowed".to_string(),
@@ -115,8 +116,8 @@ pub async fn get_session_handler(
     let session = crate::db::get_session(&pool, &session_id).await?;
 
     // Parse annotations JSON
-    let annotations: serde_json::Value = serde_json::from_str(&session.annotations_json)
-        .unwrap_or(serde_json::json!([]));
+    let annotations: serde_json::Value =
+        serde_json::from_str(&session.annotations_json).unwrap_or(serde_json::json!([]));
 
     Ok(Json(GetSessionResponse {
         session_id: session.id,
