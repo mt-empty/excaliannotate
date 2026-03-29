@@ -140,7 +140,7 @@ export function useIframeAnnotator({
 
     // Sync tab title from iframe document
     const iframeTitle = iframeDoc.title;
-    if (iframeTitle) document.title = `${iframeTitle} — Annotator`;
+    if (iframeTitle) document.title = `${iframeTitle} — Excaliannote`;
 
     // Restore saved annotations
     const saved = sessionRef.current?.annotations ?? [];

@@ -1,4 +1,4 @@
-# Blog Post Annotator
+# Excaliannote
 
 A web application for annotating blog posts and web pages with highlights, drawings, and notes.
 

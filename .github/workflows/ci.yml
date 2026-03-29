@@ -217,4 +217,4 @@ jobs:
           fetch-depth: 1
 
       - name: Build backend Docker image
-        run: docker build -t annotator-backend-ci ./backend
+        run: docker build -t excaliannotate-backend-ci ./backend

@@ -43,7 +43,7 @@ export default function LandingPage() {
       <div className="max-w-2xl w-full">
         <div className="text-center mb-8">
           <h1 className="text-5xl font-bold text-gray-900 mb-4">
-            Blog Post Annotator
+            Excaliannote
           </h1>
           <p className="text-xl text-gray-600">
             Capture, annotate, and share web pages with ease

@@ -1,6 +1,6 @@
-# Annotator Backend
+# Excaliannote Backend
 
-Rust backend service for the Blog Post Annotator application. Provides REST API for capturing web page snapshots and managing annotations.
+Rust backend service for the Excaliannote application. Provides REST API for capturing web page snapshots and managing annotations.
 
 ## Tech Stack
 
@@ -73,14 +73,14 @@ backend/
 
 ```bash
 # Build image
-docker build -t annotator-backend .
+docker build -t excaliannotate-backend .
 
 # Run container
 docker run -p 3000:3000 \
   -v $(pwd)/data:/app/data \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -e DATABASE_URL=sqlite:///app/data/annotator.db \
-  annotator-backend
+  excaliannotate-backend
 ```
 
 ### Docker Compose (Recommended)
@@ -107,7 +107,7 @@ SINGLEFILE_TIMEOUT_SECS=30
 MAX_SNAPSHOT_SIZE_MB=50
 
 # Logging
-RUST_LOG=annotator_backend=debug,tower_http=debug
+RUST_LOG=excaliannote_backend=debug,tower_http=debug
 ```
 
 ### Configuration Options
@@ -343,7 +343,7 @@ Response
 cargo build --release
 ```
 
-Binary will be in `target/release/annotator-backend`
+Binary will be in `target/release/excaliannotate-backend`
 
 ### Docker Production
 
@@ -358,8 +358,8 @@ FROM debian:bookworm-slim
 
 Build and run:
 ```bash
-docker build -t annotator-backend:latest .
-docker run -p 3000:3000 annotator-backend:latest
+docker build -t excaliannotate-backend:latest .
+docker run -p 3000:3000 excaliannotate-backend:latest
 ```
 
 ### Environment Variables

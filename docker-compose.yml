@@ -9,18 +9,18 @@ services:
       - ./data:/app/data
       - /var/run/docker.sock:/var/run/docker.sock
     environment:
-      - DATABASE_URL=sqlite:///app/data/annotator.db
+      - DATABASE_URL=sqlite:///app/data/excaliannotate.db
       - BIND_ADDRESS=0.0.0.0:3000
       - SINGLEFILE_IMAGE=capsulecode/singlefile:latest
       - SINGLEFILE_TIMEOUT_SECS=30
       - MAX_SNAPSHOT_SIZE_MB=50
-      - RUST_LOG=annotator_backend=debug,tower_http=debug
+      - RUST_LOG=excaliannote_backend=debug,tower_http=debug
     restart: unless-stopped
     networks:
-      - annotator
+      - excaliannotate
 
 networks:
-  annotator:
+  excaliannotate:
     driver: bridge
 
 volumes:

@@ -1,4 +1,4 @@
-# Blog Post Annotator - AI Coding Agent Instructions
+# Excaliannote - AI Coding Agent Instructions
 
 ## Quick Reference
 

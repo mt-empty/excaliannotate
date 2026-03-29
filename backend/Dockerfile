@@ -33,7 +33,7 @@ RUN apt-get update && \
 WORKDIR /app
 
 # Copy the built binary
-COPY --from=builder /build/target/release/annotator-backend /app/annotator-backend
+COPY --from=builder /build/target/release/excaliannotate-backend /app/excaliannotate-backend
 
 # Create data directory
 RUN mkdir -p /app/data
@@ -42,4 +42,4 @@ RUN mkdir -p /app/data
 EXPOSE 3000
 
 # Run the binary
-CMD ["/app/annotator-backend"]
+CMD ["/app/excaliannotate-backend"]

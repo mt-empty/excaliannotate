@@ -185,7 +185,7 @@ export default function AnnotatePage() {
         showHelp={showHelp}
         setShowHelp={setShowHelp}
         session={session}
-        onNavigateHome={() => { document.title = 'Annotator'; navigate('/'); }}
+        onNavigateHome={() => { document.title = 'Excaliannote'; navigate('/'); }}
       />
       <div className="flex-1 overflow-auto bg-gray-100">
         <div className="max-w-7xl mx-auto p-4">
