@@ -1,6 +1,52 @@
-# React + TypeScript + Vite
+# Excaliannote Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React + TypeScript frontend for the Excaliannote annotation application.
+
+## Tech Stack
+
+- **Framework**: React 18 + TypeScript
+- **Build tool**: Vite
+- **Styling**: Tailwind CSS
+- **Validation**: Zod
+- **Canvas**: Konva (drawing tools)
+- **Tests**: Vitest + Testing Library
+
+## Quick Start
+
+```bash
+pnpm install
+pnpm run dev        # dev server → http://localhost:5173
+pnpm build          # production build
+pnpm test --run     # run all tests once
+pnpm lint           # ESLint
+```
+
+## Project Structure
+
+```
+src/
+  pages/           # Route-level page components
+  components/      # Reusable UI components
+    annotate/      # Annotation toolbar + canvas components
+  hooks/           # Custom React hooks (useDrawingTools, useHighlightTools, useIframeAnnotator)
+  services/        # API client + Zod schemas
+  lib/             # Pure utility functions
+  test/            # Test setup and test files
+```
+
+## Development Notes
+
+- All external API data is validated with Zod before use (`src/services/schemas.ts`).
+- Never fetch directly in a component — use `src/services/api.ts`.
+- One hook per file in `src/hooks/`.
+
+## Contributing
+
+See the [root README](../README.md#contributing) for the full story-driven workflow.
+
+---
+
+<!-- Vite / ESLint setup notes -->
 
 Currently, two official plugins are available:
 

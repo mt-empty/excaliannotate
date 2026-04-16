@@ -2,6 +2,15 @@
 
 Rust backend service for the Excaliannote application. Provides REST API for capturing web page snapshots and managing annotations.
 
+## Contributing
+
+See the [root README](../README.md#contributing) for the full story-driven workflow.
+
+Short version for backend work:
+1. Pick a story from `stories/open/` and run `@story-kickoff`.
+2. Branch, implement, then run `@quality-gate` (runs `cargo build`, `cargo clippy -- -D warnings`, `cargo test`).
+3. Run `@story-review` to verify AC coverage before opening a PR.
+
 ## Tech Stack
 
 - **Framework**: [Axum](https://github.com/tokio-rs/axum) 0.7 - Ergonomic async web framework

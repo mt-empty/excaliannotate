@@ -60,12 +60,71 @@ pnpm run dev
 
 See `.env.example` for configuration options.
 
+---
 
-# Blog page annotator
+## Contributing
 
-* Highlighting
-* Note
-* Drawing
+### Workflow Overview
 
-# Features
-* a question mark icon at the bottom right to show information about the website
+All work is tracked via story files in `stories/`. Every feature or fix has a story before any code is written.
+
+```
+stories/
+  open/    ← active backlog
+  done/    ← merged and closed stories (git changelog)
+```
+
+### Step-by-step
+
+1. **Pick a story** from `stories/open/`
+2. **Plan before coding** — run the `@story-kickoff` Copilot prompt:
+   ```
+   @story-kickoff STORY-NNN-name.md
+   ```
+   This reads the acceptance criteria, maps the files to change, and waits for your confirmation before writing any code.
+
+3. **Create a branch**
+   ```bash
+   git checkout -b story/NNN-short-name
+   ```
+
+4. **Implement** — Copilot is scoped to only what is in the story's Acceptance Criteria. If it tries to do more, push back.
+
+5. **Quality gate** — before opening a PR, run:
+   ```
+   @quality-gate
+   ```
+   This runs build, lint, and tests for both backend and frontend and reports pass/fail.
+
+6. **Sign-off** — run the review agent:
+   ```
+   @story-review
+   ```
+   Produces a table of every AC item with PASS / FAIL / UNTESTABLE. The PR must be READY TO MERGE before it is opened.
+
+7. **Open the PR** — copy the Acceptance Criteria into the PR description.
+
+8. **After merge** — close the story:
+   ```
+   @close-story STORY-NNN-name.md
+   ```
+   This moves the file to `stories/done/`, ticks the checkbox in `docs/ROADMAP.md`, and updates `docs/status.md`.
+
+### Available Copilot Agents
+
+| Prompt | Type | Purpose |
+|--------|------|---------|
+| `@story-kickoff` | prompt | Plan work, map files, confirm scope before coding |
+| `@story-review` | agent | AC coverage table + scope creep check — READY or BLOCKED |
+| `@quality-gate` | agent | Build + lint + test gate |
+| `@close-story` | agent | Move story to done/, tick ROADMAP checkbox |
+
+### Coding Guardrails
+
+- Copilot instructions in [`.github/copilot-instructions.md`](.github/copilot-instructions.md) enforce story-driven scope.
+- Language-specific rules in `.github/instructions/` apply automatically to matching file types.
+- Only implement what is in the active story's Acceptance Criteria. No gold-plating.
+
+### Current Backlog
+
+See `stories/open/` for active stories and [`docs/ROADMAP.md`](docs/ROADMAP.md) for the phase overview.
