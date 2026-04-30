@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import Konva from 'konva';
 import type { ToolMode } from '../lib/annotate-utils';
@@ -22,7 +22,7 @@ export function useDrawingTools({
   konvaReady,
   pushUndo,
 }: UseDrawingToolsParams) {
-  const [mode, setMode] = useState<ToolMode>('read');
+  const [mode, setMode] = useState<ToolMode>('select');
   const [drawState, setDrawState] = useState<DrawState>('idle');
   const [strokeColor, setStrokeColor] = useState('#e53e3e');
   const [drawingShapeCount, setDrawingShapeCount] = useState(0);
@@ -30,6 +30,38 @@ export function useDrawingTools({
   const drawingRef = useRef<Konva.Line | Konva.Rect | Konva.Arrow | null>(null);
   const isDrawingRef = useRef(false);
   const originRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const selectedShapeRef = useRef<Konva.Shape | null>(null);
+  const transformerRef = useRef<Konva.Transformer | null>(null);
+
+  const deselect = useCallback(() => {
+    const layer = konvaLayerRef.current;
+    const tr = transformerRef.current;
+    if (!tr || !layer) return;
+    selectedShapeRef.current = null;
+    tr.nodes([]);
+    layer.batchDraw();
+  }, [konvaLayerRef]);
+
+  const deleteSelected = useCallback(() => {
+    const layer = konvaLayerRef.current;
+    const shape = selectedShapeRef.current;
+    if (!layer || !shape) return false;
+
+    const prevIndex = shape.zIndex();
+    shape.remove();
+    deselect();
+    layer.batchDraw();
+    setDrawingShapeCount(layer.getChildren().filter((n) => !(n instanceof Konva.Transformer)).length);
+
+    pushUndo(() => {
+      layer.add(shape);
+      shape.zIndex(prevIndex);
+      layer.batchDraw();
+      setDrawingShapeCount((c) => c + 1);
+    });
+
+    return true;
+  }, [deselect, konvaLayerRef, pushUndo]);
 
   const cancelDraw = () => {
     const layer = konvaLayerRef.current;
@@ -52,17 +84,28 @@ export function useDrawingTools({
     if (!stage || !layer) return;
 
     const isDrawMode = mode === 'pen' || mode === 'rect' || mode === 'arrow';
-    if (host) host.style.pointerEvents = isDrawMode ? 'auto' : 'none';
+    const needsPointerEvents = isDrawMode || mode === 'erase' || mode === 'select';
+    if (host) host.style.pointerEvents = needsPointerEvents ? 'auto' : 'none';
     if (iframeDoc) {
       iframeDoc.body.style.userSelect = isDrawMode ? 'none' : '';
       iframeDoc.body.style.cursor = mode === 'highlight'
         ? 'text'
         : isDrawMode
           ? 'crosshair'
-          : 'default';
+          : mode === 'erase'
+            ? 'cell'
+            : mode === 'select'
+              ? 'pointer'
+            : 'default';
     }
     if (host) {
-      host.style.cursor = isDrawMode ? 'crosshair' : 'default';
+      host.style.cursor = isDrawMode
+        ? 'crosshair'
+        : mode === 'erase'
+          ? 'cell'
+          : mode === 'select'
+            ? 'pointer'
+            : 'default';
     }
 
     if (!isDrawMode) return;
@@ -80,6 +123,7 @@ export function useDrawingTools({
           points: [pos.x, pos.y],
           stroke: strokeColor,
           strokeWidth: 3,
+          hitStrokeWidth: 20,
           opacity: 0.5,
           tension: 0.4,
           lineCap: 'round',
@@ -91,14 +135,14 @@ export function useDrawingTools({
       } else if (mode === 'rect') {
         const rect = new Konva.Rect({
           x: pos.x, y: pos.y, width: 0, height: 0,
-          stroke: strokeColor, strokeWidth: 2, fill: 'transparent', opacity: 0.5,
+          stroke: strokeColor, strokeWidth: 2, hitStrokeWidth: 20, fill: 'transparent', opacity: 0.5,
         });
         layer.add(rect);
         drawingRef.current = rect;
       } else if (mode === 'arrow') {
         const arrow = new Konva.Arrow({
           points: [pos.x, pos.y, pos.x, pos.y],
-          stroke: strokeColor, strokeWidth: 2, fill: strokeColor, opacity: 0.5,
+          stroke: strokeColor, strokeWidth: 2, hitStrokeWidth: 20, fill: strokeColor, opacity: 0.5,
           pointerLength: 10, pointerWidth: 8,
         });
         layer.add(arrow);
@@ -167,6 +211,109 @@ export function useDrawingTools({
     };
   }, [mode, strokeColor, konvaReady, konvaStageRef, konvaLayerRef, iframeDocRef, pushUndo]);
 
+  // ── Selection effect (single-select) ─────────────────────────────────────
+  useEffect(() => {
+    const stage = konvaStageRef.current;
+    const layer = konvaLayerRef.current;
+    if (!stage || !layer || !konvaReady || mode !== 'select') {
+      deselect();
+      return;
+    }
+
+    if (!transformerRef.current) {
+      const tr = new Konva.Transformer({
+        resizeEnabled: false,
+        rotateEnabled: false,
+        borderDash: [4, 4],
+      });
+      layer.add(tr);
+      transformerRef.current = tr;
+    }
+
+    const onStageClick = (e: Konva.KonvaEventObject<MouseEvent>) => {
+      const clicked = e.target;
+      if (clicked === stage) {
+        deselect();
+        return;
+      }
+      if (!(clicked instanceof Konva.Shape) || clicked instanceof Konva.Transformer) {
+        deselect();
+        return;
+      }
+
+      selectedShapeRef.current = clicked;
+      transformerRef.current?.nodes([clicked]);
+      layer.batchDraw();
+    };
+
+    stage.on('click.select103', onStageClick);
+    return () => {
+      stage.off('click.select103', onStageClick);
+      deselect();
+    };
+  }, [mode, konvaReady, konvaStageRef, konvaLayerRef, deselect]);
+
+  // ── Erase effect ──────────────────────────────────────────────────────────
+  useEffect(() => {
+    const stage = konvaStageRef.current;
+    const layer = konvaLayerRef.current;
+    if (!stage || !layer || !konvaReady || mode !== 'erase') return;
+
+    const isErasingRef = { current: false };
+    const lastPosRef: { current: { x: number; y: number } | null } = { current: null };
+    const STEP = 6; // px — interpolation step size
+
+    const eraseAt = (x: number, y: number) => {
+      const shape = stage.getIntersection({ x, y });
+      if (!shape || shape instanceof Konva.Transformer) return;
+      shape.destroy();
+      layer.batchDraw();
+      setDrawingShapeCount(layer.getChildren().length);
+      const captured = shape;
+      pushUndo(() => {
+        layer.add(captured);
+        layer.batchDraw();
+        setDrawingShapeCount((c) => c + 1);
+      });
+    };
+
+    const eraseSweep = (to: { x: number; y: number }) => {
+      const from = lastPosRef.current;
+      if (!from) { eraseAt(to.x, to.y); lastPosRef.current = to; return; }
+      const dx = to.x - from.x;
+      const dy = to.y - from.y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const steps = Math.max(1, Math.floor(dist / STEP));
+      for (let i = 0; i <= steps; i++) {
+        eraseAt(from.x + (dx * i) / steps, from.y + (dy * i) / steps);
+      }
+      lastPosRef.current = to;
+    };
+
+    const onMouseDown = () => {
+      isErasingRef.current = true;
+      lastPosRef.current = null;
+      const pos = stage.getPointerPosition();
+      if (pos) eraseSweep(pos);
+    };
+    const onMouseMove = () => {
+      if (!isErasingRef.current) return;
+      const pos = stage.getPointerPosition();
+      if (pos) eraseSweep(pos);
+    };
+    const onMouseUp = () => { isErasingRef.current = false; lastPosRef.current = null; };
+
+    stage.on('mousedown.erase', onMouseDown);
+    stage.on('mousemove.erase', onMouseMove);
+    stage.on('mouseup.erase',   onMouseUp);
+
+    return () => {
+      stage.off('mousedown.erase');
+      stage.off('mousemove.erase');
+      stage.off('mouseup.erase');
+    };
+  }, [mode, konvaReady, konvaStageRef, konvaLayerRef, pushUndo]);
+
   return {
     mode,
     setMode,
@@ -176,5 +323,6 @@ export function useDrawingTools({
     drawingShapeCount,
     setDrawingShapeCount,
     cancelDraw,
+    deleteSelected,
   };
 }

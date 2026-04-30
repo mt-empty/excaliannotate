@@ -88,6 +88,14 @@ export function AnnotateToolbar({
             </button>
 
             <button
+              onClick={() => setMode('select')}
+              disabled={!konvaReady}
+              title="Select shapes (s)"
+              className={`px-3 py-1.5 rounded-lg text-sm transition ${mode === 'select' ? 'bg-indigo-100 ring-2 ring-indigo-400 text-indigo-800' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 disabled:opacity-40'}`}>
+              🧲 Select
+            </button>
+
+            <button
               onClick={() => setMode('pen')}
               disabled={!konvaReady}
               title="Freehand pen (p)"
@@ -109,6 +117,14 @@ export function AnnotateToolbar({
               title="Arrow (a)"
               className={`px-3 py-1.5 rounded-lg text-sm transition ${mode === 'arrow' ? 'bg-indigo-100 ring-2 ring-indigo-400 text-indigo-800' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 disabled:opacity-40'}`}>
               → Arrow
+            </button>
+
+            <button
+              onClick={() => setMode('erase')}
+              disabled={!konvaReady}
+              title="Eraser — hover to erase shapes (d)"
+              className={`px-3 py-1.5 rounded-lg text-sm transition ${mode === 'erase' ? 'bg-red-100 ring-2 ring-red-400 text-red-800' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 disabled:opacity-40'}`}>
+              🧹 Erase
             </button>
 
             {isDrawMode && (
@@ -187,10 +203,12 @@ export function AnnotateToolbar({
         {showHelp && (
           <div className="mt-2 p-3 bg-gray-50 rounded-lg border border-gray-200 text-xs text-gray-600 grid grid-cols-2 gap-x-8 gap-y-1">
             <span><kbd className="bg-white border border-gray-300 rounded px-1">Esc</kbd> Read / scroll mode</span>
+            <span><kbd className="bg-white border border-gray-300 rounded px-1">s</kbd> Select shapes</span>
             <span><kbd className="bg-white border border-gray-300 rounded px-1">h</kbd> Highlight mode</span>
             <span><kbd className="bg-white border border-gray-300 rounded px-1">p</kbd> Freehand pen</span>
             <span><kbd className="bg-white border border-gray-300 rounded px-1">r</kbd> Rectangle box</span>
             <span><kbd className="bg-white border border-gray-300 rounded px-1">a</kbd> Arrow</span>
+            <span><kbd className="bg-white border border-gray-300 rounded px-1">Del</kbd> Delete selected shape</span>
             <span><kbd className="bg-white border border-gray-300 rounded px-1">Ctrl Z</kbd> Undo last action</span>
             <span className="col-span-2 text-gray-400 pt-1">
               Select text then click Highlight (or press h) to apply. Draw by clicking and dragging on the page.

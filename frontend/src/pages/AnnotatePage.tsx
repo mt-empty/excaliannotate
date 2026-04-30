@@ -71,6 +71,7 @@ export default function AnnotatePage() {
     drawingShapeCount,
     setDrawingShapeCount,
     cancelDraw,
+    deleteSelected,
   } = drawing;
 
   useEffect(() => {
@@ -98,10 +99,16 @@ export default function AnnotatePage() {
         return;
       }
       switch (e.key) {
+        case 's': setMode('select'); break;
         case 'p': setMode('pen'); break;
         case 'r': setMode('rect'); break;
         case 'a': setMode('arrow'); break;
         case 'h': setMode('highlight'); break;
+        case 'd': setMode('erase'); break;
+        case 'Delete':
+        case 'Backspace':
+          if (deleteSelected()) e.preventDefault();
+          break;
         case 'Escape':
           if (!cancelDraw()) setMode('read');
           break;
@@ -109,7 +116,7 @@ export default function AnnotatePage() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [setMode, cancelDraw, drawState]);
+  }, [setMode, cancelDraw, deleteSelected, drawState]);
 
   // ── Save ───────────────────────────────────────────────────────────────────
 

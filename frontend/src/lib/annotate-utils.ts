@@ -4,7 +4,7 @@ export type { HighlightAnnotation } from '../services/schemas';
 
 // ─── Tool mode ───────────────────────────────────────────────────────────────
 
-export type ToolMode = 'read' | 'highlight' | 'pen' | 'rect' | 'arrow';
+export type ToolMode = 'read' | 'select' | 'highlight' | 'pen' | 'rect' | 'arrow' | 'erase';
 
 // ─── CSS Highlight API types ──────────────────────────────────────────────────
 
