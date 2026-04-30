@@ -33,7 +33,7 @@ interface AnnotateToolbarProps {
   onNavigateHome: () => void;
   // Collaboration
   participantCount: number;
-  collabStatus: 'connecting' | 'connected' | 'error';
+  collabStatus: 'connecting' | 'connected' | 'resynced' | 'error';
 }
 
 export function AnnotateToolbar({
@@ -88,6 +88,8 @@ export function AnnotateToolbar({
               className={`rounded px-2 py-0.5 ${
                 collabStatus === 'connected'
                   ? 'bg-green-100 text-green-700'
+                  : collabStatus === 'resynced'
+                    ? 'bg-blue-100 text-blue-700'
                   : collabStatus === 'connecting'
                     ? 'bg-gray-100 text-gray-600'
                     : 'bg-red-100 text-red-700'
@@ -95,6 +97,8 @@ export function AnnotateToolbar({
               title="Realtime transport status">
               {collabStatus === 'connected'
                 ? 'Realtime: connected'
+                : collabStatus === 'resynced'
+                  ? 'Realtime: resynced'
                 : collabStatus === 'connecting'
                   ? 'Realtime: connecting'
                   : 'Realtime: degraded'}

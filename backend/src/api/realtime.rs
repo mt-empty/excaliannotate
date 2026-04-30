@@ -44,6 +44,16 @@ async fn handle_socket(room_id: String, socket: WebSocket, hub: Arc<RealtimeHub>
         return;
     }
 
+    let initial_snapshot = room.snapshot().await;
+    if sender
+        .send(Message::Text(initial_snapshot.to_string()))
+        .await
+        .is_err()
+    {
+        room.leave(&client_id).await;
+        return;
+    }
+
     let send_task = {
         tokio::spawn(async move {
             loop {
@@ -94,23 +104,15 @@ async fn handle_socket(room_id: String, socket: WebSocket, hub: Arc<RealtimeHub>
                 let msg_type = payload.get("type").and_then(Value::as_str).unwrap_or_default();
                 match msg_type {
                     "edit" => {
-                        let op = payload.get("op").and_then(Value::as_str).unwrap_or_default();
-                        if !matches!(op, "create" | "update" | "delete") {
-                            continue;
-                        }
-                        let broadcast = json!({
-                            "type": "edit",
-                            "op": op,
-                            "annotationId": payload.get("annotationId").cloned(),
-                            "annotation": payload.get("annotation").cloned(),
-                            "clientId": client_id,
-                            "opId": payload.get("opId").cloned(),
-                            "timestamp": chrono::Utc::now().to_rfc3339(),
-                        });
+                        let broadcast = room.apply_edit(&client_id, &payload).await;
                         let _ = room.edits_tx.send(broadcast);
                     }
                     "presence" => {
                         room.update_presence(&client_id, payload).await;
+                    }
+                    "resync-request" => {
+                        let snapshot = room.snapshot().await;
+                        let _ = room.edits_tx.send(snapshot);
                     }
                     _ => {
                         let _ = room.edits_tx.send(json!({

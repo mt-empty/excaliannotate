@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import Konva from 'konva';
 import { apiClient } from '../services/api';
 import type { GetSessionResponse, Annotation, DrawingAnnotation } from '../services/schemas';
 import { annotationsEqual, draftStorageKey, parseDraft, serializeDraft } from '../lib/draft-utils';
@@ -30,7 +31,7 @@ export default function AnnotatePage() {
   const [localDraftStatus, setLocalDraftStatus] = useState<'none' | 'dirty' | 'recovered'>('none');
   const [recoveryPrompt, setRecoveryPrompt] = useState<RecoveryPromptState | null>(null);
   const [participantCount, setParticipantCount] = useState(0);
-  const [collabStatus, setCollabStatus] = useState<'connecting' | 'connected' | 'error'>('connecting');
+  const [collabStatus, setCollabStatus] = useState<'connecting' | 'connected' | 'resynced' | 'error'>('connecting');
   const [showHelp, setShowHelp] = useState(false);
 
   const undoStack = useRef<HistoryCommand[]>([]);
@@ -74,9 +75,11 @@ export default function AnnotatePage() {
   // Ref to break the hook-ordering cycle: drawing is defined after iframe
   const setDrawingShapeCountRef = useRef<((n: number) => void) | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
+  const reconnectTimerRef = useRef<number | null>(null);
   const lastCursorRef = useRef<{ x: number; y: number } | null>(null);
   const lastPresenceSentAtRef = useRef(0);
   const lastRealtimeSnapshotRef = useRef<Annotation[]>([]);
+  const serverVersionRef = useRef(0);
 
   // ── Hooks ──────────────────────────────────────────────────────────────────
 
@@ -132,6 +135,44 @@ export default function AnnotatePage() {
     lastRealtimeSnapshotRef.current = session.annotations;
   }, [session]);
 
+  const applyAuthoritativeAnnotations = useCallback((annotations: Annotation[]) => {
+    const highlights = annotations.filter((a): a is Extract<Annotation, { type: 'highlight' }> => a.type === 'highlight');
+    const drawing = annotations.find((a): a is DrawingAnnotation => a.type === 'drawing');
+
+    highlight.restoreHighlights(highlights);
+
+    const layer = konvaLayerRef.current;
+    if (!layer) return;
+
+    const children = layer.getChildren().slice();
+    children
+      .filter((child) => !(child instanceof Konva.Transformer))
+      .forEach((child) => child.destroy());
+
+    if (drawing) {
+      try {
+        const parsed = JSON.parse(drawing.canvas) as {
+          className?: string;
+          children?: unknown[];
+        };
+        const layerData = parsed.className === 'Stage' ? parsed.children?.[0] : parsed;
+        if (layerData) {
+          const tempLayer = Konva.Node.create(layerData) as Konva.Layer;
+          const restored = tempLayer.getChildren().slice();
+          restored.forEach((child) => layer.add(child as Konva.Shape));
+          tempLayer.destroy();
+        }
+      } catch {
+        // Keep the layer cleared if authoritative drawing payload is invalid.
+      }
+    }
+
+    layer.batchDraw();
+    setDrawingShapeCount(
+      layer.getChildren().filter((n) => !(n instanceof Konva.Transformer)).length,
+    );
+  }, [highlight, konvaLayerRef, setDrawingShapeCount]);
+
   // ── Session load ───────────────────────────────────────────────────────────
 
   useEffect(() => {
@@ -166,30 +207,10 @@ export default function AnnotatePage() {
       ? apiBase.replace('https://', 'wss://')
       : apiBase.replace('http://', 'ws://');
 
-    const ws = new WebSocket(`${wsBase}/api/rooms/${sessionId}/ws`);
-    socketRef.current = ws;
+    let disposed = false;
+    let reconnectAttempt = 0;
 
-    const onMessage = (event: MessageEvent<string>) => {
-      try {
-        const payload = JSON.parse(event.data) as {
-          type?: string;
-          participants?: unknown[];
-          event?: string;
-        };
-
-        if (payload.type === 'presence' && Array.isArray(payload.participants)) {
-          setParticipantCount(payload.participants.length);
-        }
-
-        if (payload.type === 'system' && payload.event === 'warning') {
-          setCollabStatus('error');
-        }
-      } catch {
-        // Ignore malformed transport payloads; this is best-effort UI state.
-      }
-    };
-
-    const sendPresence = () => {
+    const sendPresence = (ws: WebSocket) => {
       if (ws.readyState !== WebSocket.OPEN) return;
       const now = Date.now();
       if (now - lastPresenceSentAtRef.current < 80) return;
@@ -210,33 +231,108 @@ export default function AnnotatePage() {
 
     const onMouseMove = (e: MouseEvent) => {
       lastCursorRef.current = { x: e.clientX, y: e.clientY };
-      sendPresence();
+      const ws = socketRef.current;
+      if (ws) sendPresence(ws);
     };
-    const onViewportChange = () => sendPresence();
+    const onViewportChange = () => {
+      const ws = socketRef.current;
+      if (ws) sendPresence(ws);
+    };
 
-    ws.addEventListener('open', () => {
-      setCollabStatus('connected');
-      sendPresence();
-    });
-    ws.addEventListener('message', onMessage);
-    ws.addEventListener('error', () => setCollabStatus('error'));
-    ws.addEventListener('close', () => {
-      setCollabStatus('error');
-      setParticipantCount(0);
-    });
+    const connect = () => {
+      if (disposed) return;
+      const ws = new WebSocket(`${wsBase}/api/rooms/${sessionId}/ws`);
+      socketRef.current = ws;
+
+      ws.addEventListener('open', () => {
+        reconnectAttempt = 0;
+        setCollabStatus('connected');
+        ws.send(JSON.stringify({ type: 'resync-request' }));
+        sendPresence(ws);
+      });
+
+      ws.addEventListener('message', (event: MessageEvent<string>) => {
+        try {
+          const payload = JSON.parse(event.data) as {
+            type?: string;
+            participants?: unknown[];
+            event?: string;
+            annotations?: Annotation[];
+            authoritative?: { annotations?: Annotation[] };
+            version?: number;
+            serverVersion?: number;
+          };
+
+          if (payload.type === 'presence' && Array.isArray(payload.participants)) {
+            setParticipantCount(payload.participants.length);
+            return;
+          }
+
+          if (payload.type === 'edit' && typeof payload.version === 'number') {
+            serverVersionRef.current = payload.version;
+            return;
+          }
+
+          if (payload.type === 'resync' && Array.isArray(payload.annotations)) {
+            if (typeof payload.version === 'number') {
+              serverVersionRef.current = payload.version;
+            }
+            applyAuthoritativeAnnotations(payload.annotations);
+            setCollabStatus('resynced');
+            window.setTimeout(() => setCollabStatus('connected'), 1200);
+            return;
+          }
+
+          if (payload.type === 'system' && payload.event === 'conflict') {
+            if (typeof payload.serverVersion === 'number') {
+              serverVersionRef.current = payload.serverVersion;
+            }
+            const authoritative = payload.authoritative?.annotations;
+            if (Array.isArray(authoritative)) {
+              applyAuthoritativeAnnotations(authoritative);
+            }
+            setCollabStatus('resynced');
+            return;
+          }
+
+          if (payload.type === 'system' && payload.event === 'warning') {
+            setCollabStatus('error');
+          }
+        } catch {
+          // Ignore malformed transport payloads; this is best-effort UI state.
+        }
+      });
+
+      ws.addEventListener('error', () => setCollabStatus('error'));
+      ws.addEventListener('close', () => {
+        if (disposed) return;
+        setCollabStatus('connecting');
+        setParticipantCount(0);
+        reconnectAttempt += 1;
+        const backoff = Math.min(3000, 300 * reconnectAttempt);
+        reconnectTimerRef.current = window.setTimeout(connect, backoff);
+      });
+    };
+
+    connect();
 
     window.addEventListener('mousemove', onMouseMove);
     window.addEventListener('scroll', onViewportChange, { passive: true });
     window.addEventListener('resize', onViewportChange);
 
     return () => {
+      disposed = true;
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('scroll', onViewportChange);
       window.removeEventListener('resize', onViewportChange);
-      ws.close();
+      socketRef.current?.close();
       socketRef.current = null;
     };
-  }, [sessionId, session]);
+  }, [applyAuthoritativeAnnotations, sessionId, session]);
 
   // ── Keyboard shortcuts ─────────────────────────────────────────────────────
 
@@ -359,6 +455,7 @@ export default function AnnotatePage() {
         annotationId: id,
         annotation: ann,
         opId: crypto.randomUUID(),
+        baseVersion: serverVersionRef.current,
       }));
     }
 
@@ -369,6 +466,7 @@ export default function AnnotatePage() {
         op: 'delete',
         annotationId: id,
         opId: crypto.randomUUID(),
+        baseVersion: serverVersionRef.current,
       }));
     }
 
