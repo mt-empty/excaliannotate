@@ -1,5 +1,11 @@
 import type { GetSessionResponse } from '../../services/schemas';
 import { HIGHLIGHT_COLORS, type HighlightColor, type ToolMode } from '../../lib/annotate-utils';
+import {
+  HandIcon, SelectionIcon, FreedrawIcon, RectangleIcon, ArrowIcon, EraserIcon,
+  HighlightIcon, UndoIcon, RedoIcon, TrashIcon, DuplicateIcon, BringToFrontIcon,
+  SendToBackIcon, HelpIcon, SaveIcon, HomeIcon,
+  ScrollTopIcon, ScrollMiddleIcon, ScrollBottomIcon, ResetIcon,
+} from './AnnotateIcons';
 
 interface AnnotateToolbarProps {
   // Drawing
@@ -69,9 +75,10 @@ export function AnnotateToolbar({
           <div className="flex items-center gap-2 min-w-0">
             <button
               onClick={onNavigateHome}
-              className="flex-shrink-0 px-2 py-1 rounded text-sm text-[#7A7A7A] hover:text-[#D9A574] hover:bg-[#F5F3F0] transition"
+              className="flex-shrink-0 p-1.5 rounded text-[#7A7A7A] hover:text-[#D9A574] hover:bg-[#F5F3F0] transition"
+              aria-label="Back to Home"
               title="Back to Home">
-              ← Home
+              <HomeIcon size={18} />
             </button>
             <span className="text-[#DDD8D3]">|</span>
             <a
@@ -153,72 +160,78 @@ export function AnnotateToolbar({
             <button
               onClick={() => setMode('read')}
               title="Read mode (Esc)"
-              className={`px-3 py-2 rounded-md text-sm font-medium transition ${
+              aria-label="Read mode"
+              className={`p-2 rounded-md transition ${
                 mode === 'read'
                   ? 'bg-[#E8D7C3] text-[#4A4A4A]'
                   : 'bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD]'
               }`}>
-              Read
+              <HandIcon />
             </button>
 
             <button
               onClick={() => setMode('select')}
               disabled={!konvaReady}
               title="Select shapes (s)"
-              className={`px-3 py-2 rounded-md text-sm font-medium transition ${
+              aria-label="Select"
+              className={`p-2 rounded-md transition disabled:opacity-50 ${
                 mode === 'select'
                   ? 'bg-[#E8D7C3] text-[#4A4A4A]'
-                  : 'bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] disabled:opacity-50'
+                  : 'bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD]'
               }`}>
-              Select
+              <SelectionIcon />
             </button>
 
             <button
               onClick={() => setMode('pen')}
               disabled={!konvaReady}
               title="Freehand pen (p)"
-              className={`px-3 py-2 rounded-md text-sm font-medium transition ${
+              aria-label="Pen"
+              className={`p-2 rounded-md transition disabled:opacity-50 ${
                 mode === 'pen'
                   ? 'bg-[#E8D7C3] text-[#4A4A4A]'
-                  : 'bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] disabled:opacity-50'
+                  : 'bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD]'
               }`}>
-              Pen
+              <FreedrawIcon />
             </button>
 
             <button
               onClick={() => setMode('rect')}
               disabled={!konvaReady}
               title="Rectangle box (r)"
-              className={`px-3 py-2 rounded-md text-sm font-medium transition ${
+              aria-label="Rectangle"
+              className={`p-2 rounded-md transition disabled:opacity-50 ${
                 mode === 'rect'
                   ? 'bg-[#E8D7C3] text-[#4A4A4A]'
-                  : 'bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] disabled:opacity-50'
+                  : 'bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD]'
               }`}>
-              Box
+              <RectangleIcon />
             </button>
 
             <button
               onClick={() => setMode('arrow')}
               disabled={!konvaReady}
               title="Arrow (a)"
-              className={`px-3 py-2 rounded-md text-sm font-medium transition ${
+              aria-label="Arrow"
+              className={`p-2 rounded-md transition disabled:opacity-50 ${
                 mode === 'arrow'
                   ? 'bg-[#E8D7C3] text-[#4A4A4A]'
-                  : 'bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] disabled:opacity-50'
+                  : 'bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD]'
               }`}>
-              Arrow
+              <ArrowIcon />
             </button>
 
             <button
               onClick={() => setMode('erase')}
               disabled={!konvaReady}
               title="Eraser — hover to erase shapes (d)"
-              className={`px-3 py-2 rounded-md text-sm font-medium transition ${
+              aria-label="Erase"
+              className={`p-2 rounded-md transition disabled:opacity-50 ${
                 mode === 'erase'
                   ? 'bg-[#FFE5D0] text-[#A84A4A]'
-                  : 'bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] disabled:opacity-50'
+                  : 'bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD]'
               }`}>
-              Erase
+              <EraserIcon />
             </button>
           </div>
 
@@ -246,14 +259,15 @@ export function AnnotateToolbar({
               onClick={() => { setMode('highlight'); if (hasPendingSelection) commitHighlight(); }}
               disabled={mode !== 'highlight' && !hasPendingSelection}
               title="Highlight selected text (h)"
-              className={`px-3 py-2 rounded-md text-sm font-medium transition
+              aria-label="Highlight"
+              className={`p-2 rounded-md transition
                 ${hasPendingSelection
                   ? 'ring-2 ring-offset-1 ring-[#D9A574] cursor-pointer'
                   : mode === 'highlight'
                     ? 'bg-[#E8D7C3] text-[#4A4A4A]'
                     : 'bg-[#F5F3F0] text-[#AEA9A2] cursor-not-allowed opacity-50'}`}
               style={hasPendingSelection ? { backgroundColor: HIGHLIGHT_COLORS[activeColor], color: '#000' } : {}}>
-              Highlight
+              <HighlightIcon />
             </button>
 
             {/* Highlight color palette */}
@@ -278,23 +292,25 @@ export function AnnotateToolbar({
               onClick={onUndo}
               disabled={!canUndo}
               title="Undo (Ctrl+Z)"
-              className={`px-3 py-2 rounded-md text-sm font-medium transition ${
+              aria-label="Undo"
+              className={`p-2 rounded-md transition ${
                 canUndo
                   ? 'bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD]'
                   : 'bg-[#F9F8F6] text-[#AEA9A2] cursor-not-allowed opacity-50'
               }`}>
-              ↩ Undo
+              <UndoIcon />
             </button>
             <button
               onClick={onRedo}
               disabled={!canRedo}
               title="Redo (Ctrl+Shift+Z)"
-              className={`px-3 py-2 rounded-md text-sm font-medium transition ${
+              aria-label="Redo"
+              className={`p-2 rounded-md transition ${
                 canRedo
                   ? 'bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD]'
                   : 'bg-[#F9F8F6] text-[#AEA9A2] cursor-not-allowed opacity-50'
               }`}>
-              ↪ Redo
+              <RedoIcon />
             </button>
           </div>
 
@@ -303,26 +319,30 @@ export function AnnotateToolbar({
             <button
               onClick={onViewTop}
               title="Jump to top (1)"
-              className="px-2 py-2 rounded-md text-xs bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] transition">
-              Top
+              aria-label="Scroll to top"
+              className="p-1.5 rounded-md bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] transition">
+              <ScrollTopIcon />
             </button>
             <button
               onClick={onViewMiddle}
               title="Jump to middle (2)"
-              className="px-2 py-2 rounded-md text-xs bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] transition">
-              Mid
+              aria-label="Scroll to middle"
+              className="p-1.5 rounded-md bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] transition">
+              <ScrollMiddleIcon />
             </button>
             <button
               onClick={onViewBottom}
               title="Jump to bottom (3)"
-              className="px-2 py-2 rounded-md text-xs bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] transition">
-              Bot
+              aria-label="Scroll to bottom"
+              className="p-1.5 rounded-md bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] transition">
+              <ScrollBottomIcon />
             </button>
             <button
               onClick={onViewReset}
               title="Reset view (0)"
-              className="px-2 py-2 rounded-md text-xs bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] transition">
-              Reset
+              aria-label="Reset view"
+              className="p-1.5 rounded-md bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] transition">
+              <ResetIcon />
             </button>
           </div>
 
@@ -332,26 +352,30 @@ export function AnnotateToolbar({
               <button
                 onClick={onDuplicate}
                 title="Duplicate selected (Ctrl+D)"
-                className="px-3 py-2 rounded-md text-sm font-medium bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] transition">
-                Duplicate
+                aria-label="Duplicate"
+                className="p-2 rounded-md bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] transition">
+                <DuplicateIcon />
               </button>
               <button
                 onClick={onBringToFront}
                 title="Bring to front"
-                className="px-3 py-2 rounded-md text-sm font-medium bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] transition">
-                Front
+                aria-label="Bring to front"
+                className="p-2 rounded-md bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] transition">
+                <BringToFrontIcon />
               </button>
               <button
                 onClick={onSendToBack}
                 title="Send to back"
-                className="px-3 py-2 rounded-md text-sm font-medium bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] transition">
-                Back
+                aria-label="Send to back"
+                className="p-2 rounded-md bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] transition">
+                <SendToBackIcon />
               </button>
               <button
                 onClick={onDeleteSelection}
                 title="Delete selected"
-                className="px-3 py-2 rounded-md text-sm font-medium bg-[#FFE5D0] text-[#A84A4A] hover:bg-[#FFDAB8] transition">
-                Delete
+                aria-label="Delete"
+                className="p-2 rounded-md bg-[#FFE5D0] text-[#A84A4A] hover:bg-[#FFDAB8] transition">
+                <TrashIcon />
               </button>
             </div>
           )}
@@ -364,27 +388,31 @@ export function AnnotateToolbar({
             <button
               disabled={saveStatus === 'saving'}
               onClick={onSave}
-              className={`px-4 py-2 rounded-md font-medium text-sm transition ${
+              aria-label={saveStatus === 'saving' ? 'Saving…' : saveStatus === 'saved' ? 'Saved' : saveStatus === 'error' ? 'Save error' : 'Save'}
+              title={saveStatus === 'saving' ? 'Saving…' : saveStatus === 'saved' ? 'Saved' : saveStatus === 'error' ? 'Error — try again' : 'Save (Ctrl+S)'}
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-md font-medium text-sm transition ${
                 saveStatus === 'saving'
                   ? 'bg-[#E8D7C3] text-[#4A4A4A] cursor-wait opacity-75'
                   : saveStatus === 'saved'
-                    ? 'bg-green-600 text-white'
+                    ? 'bg-green-100 text-green-700'
                     : saveStatus === 'error'
-                      ? 'bg-[#A84A4A] text-white'
+                      ? 'bg-[#FFE5D0] text-[#A84A4A]'
                       : 'bg-[#E8D7C3] text-[#4A4A4A] hover:bg-[#E0CCB5]'
               }`}>
-              {saveStatus === 'saving' ? 'Saving…' : saveStatus === 'saved' ? '✓ Saved' : saveStatus === 'error' ? 'Error' : 'Save'}
+              <SaveIcon size={16} />
+              <span>{saveStatus === 'saving' ? 'Saving…' : saveStatus === 'saved' ? 'Saved' : saveStatus === 'error' ? 'Error' : 'Save'}</span>
             </button>
 
             <button
               onClick={() => setShowHelp((v) => !v)}
-              className={`w-8 h-8 rounded-md text-sm font-bold transition border ${
+              aria-label="Keyboard shortcuts"
+              className={`p-2 rounded-md transition border ${
                 showHelp
                   ? 'bg-[#F5F3F0] border-[#D9A574] text-[#D9A574]'
                   : 'border-[#DDD8D3] text-[#7A7A7A] hover:border-[#C9C2B8] hover:bg-[#F9F8F6]'
               }`}
               title="Keyboard shortcuts">
-              ?
+              <HelpIcon size={18} />
             </button>
           </div>
         </div>
