@@ -1,179 +1,143 @@
-# STORY-119: Annotation Page Toolbar & UI Polish
+# STORY-119: Annotation Page Toolbar & UI Polish (Excalidraw-Aligned)
 
 ## Summary
 
-Refactor the annotation page toolbar and main UI to match Excalidraw's polished visual design. Improve toolbar organization, icon consistency, status indicators clarity, and overall spatial layout. The page should feel cohesive, professional, and intuitive to power users.
+Redesign the annotation page toolbar and main UI with Excalidraw's warm, organic aesthetic. The toolbar should feel approachable and intuitive, with hand-drawn styling, warm colors, and clear visual hierarchy. Prioritize usability while maintaining the friendly, sketchy vibe Excalidraw is known for.
 
 ## Acceptance Criteria
 
-### Toolbar Organization & Layout
-- [ ] Reorganize toolbar into clear logical sections:
-  - **Section 1 (Left)**: Tool selection buttons (Read, Select, Pen, Rect, Arrow, Erase, Highlight)
-  - **Section 2 (Center-Left)**: Color pickers (draw color, highlight color) — positioned near relevant tools
-  - **Section 3 (Center)**: History controls (Undo, Redo) with keyboard shortcut hints on hover
-  - **Section 4 (Center-Right)**: Viewport controls (Top, Mid, Bottom, Reset) with labels below
-  - **Section 5 (Right)**: Status indicators (participant count, collab status, local draft status), Save button, Help toggle
-- [ ] Use separator lines (e.g., `border-l border-gray-200`) between sections for visual clarity
-- [ ] Toolbar background should be clean and neutral (`bg-white` with `border-b border-gray-100`)
+### Overall Color Palette
+- [ ] Background: `#FAFAFA` or `#F8F8F6` (warm off-white)
+- [ ] Toolbar: `#FFFFFF` (pure white) with warm border `#E8E3DC` or `#DDD8D3`
+- [ ] Buttons default: light warm gray `#F5F3F0` or `#EAE5DD`
+- [ ] Buttons active/hover: warm tan `#E8D7C3` or soft accent
+- [ ] Text: warm dark `#4A4A4A`, not harsh black
+- [ ] Accents: warm gold/tan `#D9A574`, `#C19A6B`
 
-### Button Styling & Icons
-- [ ] All tool buttons should use consistent styling:
-  - Rounded corners (`rounded-md`)
-  - Light gray background by default (`bg-gray-100`)
-  - Darker gray on hover (`hover:bg-gray-200`)
-  - Blue background when active/selected (`bg-blue-500 text-white`)
-  - Adequate padding for touch targets (`px-3 py-2` or similar)
-  - Focus ring for keyboard navigation (`focus:ring-2 focus:ring-blue-400`)
-- [ ] Button icons should be consistent in size (e.g., 20x20px or 24x24px)
-- [ ] Consider using a consistent icon set (e.g., Feather icons, Heroicons) instead of mixed SVG styles
-- [ ] Add subtle tooltips on hover for quick reference (e.g., "Pen (P)" shows shortcut)
+### Toolbar Organization & Layout
+- [ ] **Sections** (left-to-right):
+  1. Navigation (Home button, URL link, counts)
+  2. Tool buttons (Read, Select, Pen, Box, Arrow, Erase)
+  3. Color pickers (draw colors + highlight colors)
+  4. Divider line (subtle `#E8E3DC` border)
+  5. History (Undo, Redo)
+  6. Viewport controls (Top, Mid, Bot, Reset)
+  7. Quick actions (Duplicate, Front, Back, Delete - only in Select mode)
+  8. Save button (prominent)
+  9. Help (?)
+- [ ] Dividers: subtle warm borders `#E8E3DC`, not harsh gray
+- [ ] Padding: generous `py-3 px-4` (breathing room)
+- [ ] Overall: feels spacious, not cramped
+
+### Button Styling
+- [ ] **Default state**:
+  - Background: `#F5F3F0` (warm light gray)
+  - Border: optional subtle `1px solid #DDD8D3`
+  - Text: `#4A4A4A`
+  - Border-radius: `rounded-md` (~6px)
+  - Padding: `px-3 py-2`
+- [ ] **Active/Selected state**:
+  - Background: warm tan `#E8D7C3` or `#DCC8B0`
+  - Ring: optional subtle warm ring
+  - Text: `#5A4A3A` (slightly darker)
+- [ ] **Hover state**:
+  - Slight shadow: `shadow-sm`
+  - Background slightly warmer: +5% saturation
+  - Transition: smooth 150ms
+- [ ] **Disabled state**:
+  - Opacity: 50%
+  - Cursor: `not-allowed`
+- [ ] **Keyboard focus**:
+  - Ring: warm golden ring `ring-2 ring-[#D9A574]`
+  - Visible and prominent (not subtle)
 
 ### Color Pickers
-- [ ] Draw color picker:
-  - Label or icon to indicate it's for drawing
-  - Current color swatch visible
-  - Click to open palette of predefined colors
-  - Styling consistent with toolbar buttons
-- [ ] Highlight color picker:
-  - Positioned near or with highlight tool
-  - Label or visual distinction from draw color picker
-  - Same palette/UX as draw color picker
+- [ ] Draw color swatch:
+  - Show current color circle
+  - Label: "Color" in small text
+  - Swatches: 5-6 warm colors (reds, blues, greens, yellows in warm tones)
+  - Grouped together, visual separation from highlight colors
+- [ ] Highlight color swatch:
+  - Show current color circle
+  - Separated from draw colors by visual space
+  - Same palette approach
 
-### History Controls (Undo/Redo)
-- [ ] Undo button:
-  - Visible only if undo history exists
-  - Disabled state (reduced opacity, not clickable) if no undo available
-  - Keyboard shortcut hint on hover (e.g., "Ctrl+Z")
-- [ ] Redo button:
-  - Visible only if redo history exists
-  - Disabled state if no redo available
-  - Keyboard shortcut hint on hover (e.g., "Ctrl+Shift+Z")
+### History & Viewport Controls
+- [ ] Undo/Redo buttons: show keyboard shortcuts on hover (Ctrl+Z, Ctrl+Shift+Z)
+- [ ] Viewport (Top, Mid, Bot, Reset):
+  - Compact labels
+  - Grouped together
+  - Optional small icons or text
 
-### Viewport Controls
-- [ ] Display 4 buttons in a grouped section: Top, Mid (Middle), Bottom, Reset
-- [ ] Each button should have:
-  - Icon + label below or to the side (e.g., "Top")
-  - Same styling as tool buttons
-  - Keyboard shortcut on hover (1, 2, 3, 0)
-- [ ] Consider a small tooltip showing viewport description (e.g., "Jump to top of page")
-
-### Quick Action Buttons (Duplicate, Front, Back, Delete)
-- [ ] These buttons should only appear when Select mode is active AND a shape is selected
-- [ ] Styling:
-  - Grouped together (visual separation from main tool buttons)
-  - Icons consistent with toolbar
-  - Disabled state when no selection
-  - Keyboard shortcut hints on hover (e.g., "Ctrl+D for duplicate")
-- [ ] Button labels or hover tooltips should clearly identify actions
+### Quick Actions (Select Mode Only)
+- [ ] Buttons appear grouped: Duplicate, Front, Back, Delete
+- [ ] Duplicate: `Ctrl+D` hint
+- [ ] Delete: warm red tint on hover (but not jarring) `#FFE5D0` or similar
+- [ ] Only visible when in Select mode with selection
 
 ### Status Indicators
-- [ ] **Participant Count**: Display current participant count in the room (e.g., "2 online")
-  - Icon + number
-  - Light gray styling
-- [ ] **Collaboration Status**: Show connection state (Connected, Connecting, Resynced, Error)
-  - Icon indicator (green dot for connected, yellow for connecting, orange for resynced, red for error)
-  - Tooltip on hover showing detailed status
-- [ ] **Local Draft Status**: Show if there's a local draft (clean/dirty/recovered)
-  - Small badge with status (e.g., "Draft" badge if dirty or recovered)
-  - Light gray or accent color depending on state
-- [ ] All status elements should be right-aligned at the end of the toolbar
-- [ ] Use consistent, small icon sizes (16–20px)
+- [ ] Participant count: icon + number (e.g., "👥 2")
+- [ ] Collab status:
+  - Connected: green dot + "Connected"
+  - Resynced: blue dot + "Resynced"
+  - Connecting: gray dot + "Connecting..."
+  - Error: red dot + "Offline"
+- [ ] Local draft badge:
+  - "Draft" (amber/warm orange)
+  - "Recovered" (blue)
+  - Only show if dirty/recovered
 
 ### Save Button
-- [ ] Prominent save button with:
-  - Clear label ("Save" or "Save Annotations")
-  - Icon (e.g., disk/download icon)
-  - Status text or icon:
-    - "Saving..." during save
-    - Checkmark or "Saved" after successful save
-    - Error indicator if save fails
-  - Disabled state when no changes or during save
-  - Focus ring for accessibility
+- [ ] Prominent placement (right side, before Help)
+- [ ] Warm accent background `#E8D7C3` or slightly warmer than default buttons
+- [ ] States:
+  - Idle: "Save" text
+  - Saving: "Saving…" + spinner (warm colored)
+  - Saved: "✓ Saved" (green tint or warm accent)
+  - Error: "Error" (warm red background)
 
-### Help & Shortcuts Panel
-- [ ] Help button (e.g., "?" or "Help" text) to toggle a shortcuts panel
-- [ ] Shortcuts panel should display:
-  - Keyboard shortcuts for all tools (P for Pen, R for Rect, etc.)
-  - Shortcuts for viewport (1, 2, 3, 0)
-  - Shortcuts for history (Ctrl+Z, Ctrl+Shift+Z)
-  - Shortcuts for drawing object quick actions (Ctrl+D, arrows, Shift+arrows)
-  - Shortcuts for space-pan
-  - Clear, readable list format
-- [ ] Panel should be dismissible (close button, ESC key, or click outside)
-- [ ] Use dark background (`bg-gray-900 text-white`) or light background with good contrast
-- [ ] Smooth appearance/dismissal (fade-in/fade-out)
-
-### Main Content Area
-- [ ] Iframe container should be clean and unobstructed:
-  - Use neutral background (`bg-gray-50`)
-  - Ensure proper spacing between toolbar and canvas
-- [ ] Canvas overlay should not have visible borders or frame
-- [ ] Title/metadata section above canvas (if included) should be minimal and non-intrusive
-
-### Color Scheme
-- [ ] Use a unified color palette inspired by Excalidraw:
-  - Primary blue: `#5B8DEE` or similar (for active states, CTAs)
-  - Backgrounds: white/light gray (`bg-white`, `bg-gray-50`, `bg-gray-100`)
-  - Text: dark gray (`text-gray-900`, `text-gray-700`)
-  - Borders: light gray (`border-gray-200`, `border-gray-300`)
-  - Accent: subtle green/orange for status indicators
-- [ ] Avoid harsh blacks or bright colors; maintain soft, professional look
-
-### Responsive Design
-- [ ] Toolbar should stack or scroll horizontally on narrow screens (mobile)
-- [ ] Button sizes should remain touch-friendly on mobile (at least 44x44px tap targets)
-- [ ] Text labels may be hidden on mobile, with tooltips on hover
-- [ ] Status indicators may collapse into a single "..." menu on very narrow screens
+### Help Panel
+- [ ] Background: warm off-white with border
+- [ ] Grid layout with 4 columns (Tools, Drawing, Edit, View)
+- [ ] Keyboard shortcuts in monospace font
+- [ ] Friendly, non-technical tone
+- [ ] Smooth fade-in/fade-out
 
 ### Accessibility
-- [ ] All buttons have descriptive labels or `aria-label` attributes
-- [ ] Color-coded status indicators (green/yellow/red) also include icon or text fallback
-- [ ] Keyboard navigation works smoothly (Tab through all controls)
-- [ ] Focus indicators are visible on all interactive elements
-- [ ] Tooltips and help text are accessible to screen readers
-- [ ] Color contrast ratios meet WCAG AA standards (4.5:1 for normal text, 3:1 for UI components)
+- [ ] All buttons have text labels or `aria-label`
+- [ ] Focus rings visible and warm-toned (golden/tan)
+- [ ] WCAG AA color contrast:
+  - Warm dark text on warm light background: >7:1
+  - Disabled buttons: >3:1
+- [ ] Status indicators with text fallback (not just color)
+- [ ] Keyboard navigation works smoothly
+
+### Responsive Design
+- [ ] Mobile (375px): toolbar may wrap or scroll horizontally, buttons 44x44px minimum
+- [ ] Tablet (768px): full toolbar visible, slight spacing reduction
+- [ ] Desktop (1024px+): full toolbar with comfortable spacing
 
 ## Implementation Notes
 
-- Refactor `AnnotateToolbar.tsx` to organize sections more clearly (consider sub-components for each section)
-- Update CSS classes for consistent button styling (consider extracting button styles to a utility component)
-- Ensure icon consistency across toolbar (replace any mismatched SVG icons)
-- Keep animation smooth for panel appearances (use Tailwind's transition utilities)
-- Consider using `@headlessui/react` or similar for accessible dropdown/menu components if needed
-- Test with keyboard-only navigation to ensure all controls are reachable
+- Refactor `AnnotateToolbar.tsx` with proper warm color palette
+- Use Tailwind custom colors for warm tones (`bg-[#FAFAFA]`, `text-[#4A4A4A]`, etc.)
+- Consider a custom `@keyframes` for button transitions (smooth, not jarring)
+- Ensure warm aesthetic throughout (critical difference from sterile UI)
+- No harsh blues or cold grays
+- Organic, sketchy feel where possible (shadows, borders, transitions)
 
 ## Testing
 
-- [ ] Render annotation page and verify toolbar layout is organized as per AC
-- [ ] Test all tool mode buttons (Read, Select, Pen, etc.) — verify active state styling
-- [ ] Test color pickers (draw and highlight) — verify colors apply correctly
-- [ ] Test Undo/Redo buttons — verify disabled states when no history
-- [ ] Test viewport control buttons (Top/Mid/Bottom/Reset) — verify labels and shortcuts
-- [ ] Test quick action buttons (Duplicate, Front, Back, Delete) — verify they only show in Select mode
-- [ ] Test status indicators:
-  - Participant count displays correctly
-  - Collab status icon matches connection state
-  - Local draft badge shows/hides appropriately
-- [ ] Test Save button:
-  - Shows "Saving..." during save
-  - Shows success state after save
-  - Shows error state if save fails
-  - Disabled appropriately
-- [ ] Test Help panel:
-  - Opens/closes smoothly
-  - Displays all shortcuts correctly
-  - Dismissible via close button, ESC, or click outside
-- [ ] Test keyboard navigation:
-  - Tab through all toolbar controls
-  - All buttons are reachable and activatable
-  - Focus indicators are visible
-- [ ] Test responsive layout:
-  - Mobile (375px): toolbar remains functional, icons/text scale appropriately
-  - Tablet (768px): layout adjusts but remains organized
-  - Desktop (1024px+): full layout with all labels visible
-- [ ] Test accessibility:
-  - Axe DevTools passes (0 violations)
-  - Lighthouse accessibility score is 90+
-  - Color contrast is sufficient (WebAIM contrast checker: 4.5:1 for text, 3:1 for UI)
-  - Screen reader can navigate and announce all controls
-- [ ] Visual comparison with Excalidraw toolbar reference image (if provided by user)
+- [ ] **Visual**: Compare against Excalidraw.com toolbar (warm colors, organic feel)
+- [ ] **Modes**: All tool modes (Read, Select, Pen, etc.) show active states clearly
+- [ ] **Colors**: Draw color picker shows all swatches, apply correctly
+- [ ] **History**: Undo/Redo disabled states work, shortcuts appear on hover
+- [ ] **Viewport**: Top/Mid/Bot/Reset buttons work, keyboard shortcuts (1/2/3/0) function
+- [ ] **Quick actions**: Only visible in Select mode, disabled when no selection
+- [ ] **Status**: Participant count, collab status, draft status update correctly
+- [ ] **Save**: All states (idle/saving/saved/error) display correctly
+- [ ] **Help**: Opens/closes smoothly, shortcuts displayed clearly
+- [ ] **Keyboard**: Tab through all controls, focus rings visible (warm-toned)
+- [ ] **Mobile**: Toolbar responsive, buttons touch-friendly (44x44px)
+- [ ] **Contrast**: Warm grays pass WCAG AA (WebAIM checker)
+- [ ] **Accessibility**: Lighthouse score 95+, screen reader friendly

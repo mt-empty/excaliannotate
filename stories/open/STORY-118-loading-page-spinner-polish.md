@@ -1,96 +1,70 @@
-# STORY-118: Loading Page Spinner & Status Polish
+# STORY-118: Loading Page Spinner & Status Polish (Excalidraw-Aligned)
 
 ## Summary
 
-Replace the generic pulse skeleton with a polished loading experience inspired by Excalidraw. Add animated loading indicators, clear status messaging, and estimated time feedback. The loading experience should feel smooth, professional, and reassuring to users.
+Replace the generic loading skeleton with an Excalidraw-inspired loading experience. Focus on warm, organic aesthetics with a hand-drawn feel. The loading state should feel friendly and reassuring, not mechanical. Use subtle animations and warm colors to match Excalidraw's visual language.
 
 ## Acceptance Criteria
 
 ### Loading State Container
-- [ ] Use a clean, centered overlay that fills the viewport
-- [ ] Light background (`bg-white` or `bg-gray-50`) instead of pure white
-- [ ] Remove or reduce the `animate-pulse` global effect; use targeted animations instead
-- [ ] Appropriate z-index to sit above page content (`z-20` or similar)
+- [ ] Background: warm off-white `#FAFAFA` or `#F8F8F6` (consistent with landing page)
+- [ ] Centered overlay filling viewport
+- [ ] Remove harsh `animate-pulse`; use gentle fade animations instead
+- [ ] Z-index: `z-20` to sit above page
+- [ ] Flex centering: `flex flex-col items-center justify-center`
 
 ### Loading Spinner / Indicator
-- [ ] Replace generic gray skeleton blocks with a more polished spinner:
-  - Option 1: Animated SVG icon (e.g., a rotoscope drawing icon or canvas icon)
-  - Option 2: Animated dots (3 dots that scale/fade in sequence)
-  - Option 3: Custom spinner that references drawing/annotation theme
-- [ ] Spinner should be centered horizontally and positioned in upper-middle of screen
-- [ ] Animation should be smooth and continuous (not jarring)
-- [ ] Size should be noticeable but not overwhelming (e.g., 48–64px)
+- [ ] **Color**: Warm gold/tan, NOT cold blue
+  - Primary: `#D9A574` (warm tan) or `#C19A6B` (golden brown)
+  - Accent: `#E8A76F` (warm orange-tan)
+- [ ] **Style**: Organic, hand-drawn feel
+  - Animated SVG spinner (rotating pencil/pen/sketchy circle in warm tones)
+  - OR: 3 animated dots in warm color with staggered timing
+  - OR: Custom sketchy circle spinner with wavy/organic edges
+- [ ] Size: 56–64px
+- [ ] Animation: smooth 2-second rotation (`animation-duration: 2s`)
+- [ ] Respects `prefers-reduced-motion` (static fallback)
 
-### Status Message / Label
-- [ ] Display a primary status message above or below the spinner:
-  - "Capturing snapshot..." during initial fetch
-  - "Processing page..." during processing
-  - "Loading annotations..." during annotation restoration
-  - (Dynamically update based on actual stage if backend provides it)
-- [ ] Message should be large enough to read comfortably (`text-lg` or `text-xl`)
-- [ ] Use neutral, dark gray text (`text-gray-700` or `text-gray-800`)
-- [ ] Font should be semi-bold for clarity (`font-medium`)
+### Status Message
+- [ ] Text color: warm dark gray `#4A4A4A` or `#5C5C5C`
+- [ ] Friendly, conversational tone:
+  - "Capturing your snapshot..." (not "Capturing snapshot...")
+  - "Processing page..." or "Just a moment..."
+  - "Restoring your annotations..."
+- [ ] Font-size: `text-lg` or `text-xl`
+- [ ] Font-weight: `font-medium` (not bold)
 
-### Secondary Status / Substatus
-- [ ] Optional substatus line below primary message:
-  - e.g., "This usually takes 5–10 seconds"
-  - e.g., "Preparing your annotations..."
-- [ ] Smaller text (`text-sm`)
-- [ ] Light gray color (`text-gray-500`)
-- [ ] Non-intrusive, informational tone
+### Secondary Status
+- [ ] Optional subtext: "This usually takes 5–10 seconds"
+- [ ] Color: warm medium-gray `#7A7A7A` or `#6B6B6B`
+- [ ] Font-size: `text-sm`
 
-### Skeleton Elements (if used)
-- [ ] If skeleton content is shown below the spinner, use subtle pulse animations instead of global `animate-pulse`:
-  - Target only the skeleton blocks (not the entire container)
-  - Use a gentle, slow pulse (`animation-duration: 2s`)
-  - Consider reducing opacity of skeleton to de-emphasize it in favor of the spinner
-- [ ] Skeleton hierarchy:
-  - Top section (smaller): document title skeleton
-  - Middle section (medium): toolbar/header skeleton
-  - Bottom section (larger): content area skeleton
-
-### Progress Indication (Optional Enhancement)
-- [ ] If backend provides progress percentage (optional):
-  - Display a subtle progress bar or percentage text
-  - e.g., "50% complete" below the primary message
-  - Use a calm color (`text-gray-600`)
-- [ ] Do NOT add progress bar UI if backend doesn't support it; keep simple
-
-### Estimated Time (Optional Enhancement)
-- [ ] Display "Usually takes 5–10 seconds" or similar estimate
-- [ ] Update estimate if backend provides actual duration info
-- [ ] Use light gray, smaller text (`text-xs text-gray-400`)
+### Skeleton Elements (Optional)
+- [ ] If skeleton shown:
+  - Warm light gray `#F5F3F0` for blocks
+  - Gentle fade animation (not harsh pulse): opacity 0.6 → 0.3 over 2 seconds
+  - De-emphasized (secondary to main spinner)
+- [ ] Or skip skeleton entirely (spinner + text sufficient)
 
 ### Accessibility
-- [ ] Add `aria-label="Loading page"` or similar to the container
-- [ ] Spinner animation should be respectful to users with motion preferences:
-  - Check `prefers-reduced-motion` and use a gentler animation if enabled
-  - Fallback: static loader icon if motion is disabled
-- [ ] Status messages should be visible and readable (sufficient color contrast)
-
-### Responsive Design
-- [ ] Loading overlay should work on all viewport sizes (mobile, tablet, desktop)
-- [ ] Spinner and text should remain centered and visible
-- [ ] Text should not overflow on narrow screens (wrap if necessary)
+- [ ] `aria-label="Loading page"` on container
+- [ ] `aria-live="polite"` on status message
+- [ ] Respects `prefers-reduced-motion` media query
+- [ ] Color contrast: `#4A4A4A` on `#FAFAFA` = >7:1 ✓
 
 ## Implementation Notes
 
-- Modify `AnnotateSkeleton.tsx` to export the new loading UI
-- Update `AnnotatePage.tsx` to show appropriate status message based on loading stage
-- Use CSS animations or Tailwind's animation utilities (e.g., `animate-spin`)
-- Consider using a library like `react-spinners` if a custom SVG spinner is too complex (or implement simple CSS-based spinner)
-- Keep animations GPU-friendly (use `transform` and `opacity` rather than width/height changes)
-- Test across browsers for consistent animation performance
+- Modify `AnnotateSkeleton.tsx`
+- Use Tailwind custom colors: `bg-[#FAFAFA]`, `text-[#4A4A4A]`
+- Animate with CSS `@keyframes` or `animate-spin` (2-second duration)
+- GPU-friendly animations (use `transform`, `opacity`, not `width`/`height`)
 
 ## Testing
 
-- [ ] Render loading page during actual session creation (observe for 5–10 seconds)
-- [ ] Verify spinner animation is smooth and doesn't stutter
-- [ ] Confirm status messages are clear and update correctly at each stage
-- [ ] Test with network throttling (simulate slow 3G) to verify loading feel is good
-- [ ] Test `prefers-reduced-motion` preference (should show static or minimal animation)
-- [ ] Verify loading state exits cleanly when annotations load (no visual glitches)
-- [ ] Test on mobile viewport (375px) and ensure spinner/text remain visible and centered
-- [ ] Confirm accessibility: spinner is announced (via aria-label), messages are readable
-- [ ] Check lighthouse accessibility score (should be 90+)
-- [ ] Verify no infinite load state (add a timeout test or manual verification)
+- [ ] Visual: Warm spinner animates smoothly (all browsers)
+- [ ] Message is readable and friendly tone
+- [ ] Network throttle test (Slow 3G): no stuttering
+- [ ] `prefers-reduced-motion`: spinner becomes static
+- [ ] Mobile (375px): centered, visible, no overflow
+- [ ] Contrast check: WCAG AA pass
+- [ ] Loading exits cleanly (no visual glitches)
