@@ -61,24 +61,24 @@ export function AnnotateToolbar({
   const isDrawMode = mode === 'pen' || mode === 'rect' || mode === 'arrow';
 
   return (
-    <div className="sticky top-0 z-50 bg-white border-b border-gray-100 shadow-sm">
+    <div className="sticky top-0 z-50 bg-white border-b border-[#E8E6E1] shadow-sm">
       <div className="max-w-full px-4 py-3">
 
         {/* Top metadata row */}
-        <div className="flex items-center justify-between gap-2 mb-3 min-w-0 pb-3 border-b border-gray-100">
+        <div className="flex items-center justify-between gap-2 mb-3 min-w-0 pb-3 border-b border-[#E8E6E1]">
           <div className="flex items-center gap-2 min-w-0">
             <button
               onClick={onNavigateHome}
-              className="flex-shrink-0 px-2 py-1 rounded text-sm text-gray-500 hover:text-blue-600 hover:bg-blue-50 transition"
+              className="flex-shrink-0 px-2 py-1 rounded text-sm text-[#7A7A7A] hover:text-[#D9A574] hover:bg-[#F5F3F0] transition"
               title="Back to Home">
               ← Home
             </button>
-            <span className="text-gray-200">|</span>
+            <span className="text-[#DDD8D3]">|</span>
             <a
               href={session.original_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="truncate text-sm text-blue-600 hover:text-blue-700 hover:underline min-w-0 font-medium"
+              className="truncate text-sm text-[#D9A574] hover:text-[#C19A6B] hover:underline min-w-0 font-medium"
               title={session.original_url}>
               {session.original_url.replace(/^https?:\/\//, '').slice(0, 50)}
               {session.original_url.length > 56 ? '…' : ''}
@@ -89,7 +89,7 @@ export function AnnotateToolbar({
           <div className="flex items-center gap-4 flex-shrink-0">
             {/* Annotation counts */}
             {(highlightCount > 0 || drawingShapeCount > 0) && (
-              <div className="text-sm text-gray-600 font-medium">
+              <div className="text-sm text-[#6B6B6B] font-medium">
                 {highlightCount > 0 && `${highlightCount}h`}
                 {highlightCount > 0 && drawingShapeCount > 0 && ' '}
                 {drawingShapeCount > 0 && `${drawingShapeCount}s`}
@@ -97,12 +97,12 @@ export function AnnotateToolbar({
             )}
             
             {/* Captured date */}
-            <div className="text-xs text-gray-500" title={new Date(session.created_at).toLocaleString()}>
+            <div className="text-xs text-[#7A7A7A]" title={new Date(session.created_at).toLocaleString()}>
               {new Date(session.created_at).toLocaleDateString()}
             </div>
 
             {/* Participant count */}
-            <div className="flex items-center gap-1 text-sm text-gray-600" title="Room presence">
+            <div className="flex items-center gap-1 text-sm text-[#6B6B6B]" title="Room presence">
               <span className="text-lg">👥</span>
               <span className="font-medium">{participantCount}</span>
             </div>
@@ -113,17 +113,17 @@ export function AnnotateToolbar({
                 collabStatus === 'connected'
                   ? 'bg-green-50 text-green-700'
                   : collabStatus === 'resynced'
-                    ? 'bg-blue-50 text-blue-700'
+                    ? 'bg-[#E8F3FF] text-[#4A7BA7]'
                   : collabStatus === 'connecting'
-                    ? 'bg-gray-100 text-gray-600'
-                    : 'bg-red-50 text-red-700'
+                    ? 'bg-[#F5F3F0] text-[#6B6B6B]'
+                    : 'bg-[#FFE5D0] text-[#A84A4A]'
               }`}
               title="Realtime collaboration status">
               <span className={`w-2 h-2 rounded-full ${
                 collabStatus === 'connected' ? 'bg-green-600' :
-                collabStatus === 'resynced' ? 'bg-blue-600' :
-                collabStatus === 'connecting' ? 'bg-gray-400' :
-                'bg-red-600'
+                collabStatus === 'resynced' ? 'bg-[#4A7BA7]' :
+                collabStatus === 'connecting' ? 'bg-[#7A7A7A]' :
+                'bg-[#A84A4A]'
               }`}></span>
               {collabStatus === 'connecting' ? 'Connecting…' :
                collabStatus === 'connected' ? 'Connected' :
@@ -135,8 +135,8 @@ export function AnnotateToolbar({
               <div
                 className={`text-xs font-medium px-2 py-1 rounded ${
                   localDraftStatus === 'dirty'
-                    ? 'bg-amber-50 text-amber-700'
-                    : 'bg-blue-50 text-blue-700'
+                    ? 'bg-[#FFF8E5] text-[#A87A3A]'
+                    : 'bg-[#E8F3FF] text-[#4A7BA7]'
                 }`}
                 title="Local draft status">
                 {localDraftStatus === 'dirty' ? 'Draft' : 'Recovered'}
@@ -149,14 +149,14 @@ export function AnnotateToolbar({
         <div className="flex items-center gap-6 flex-wrap">
           
           {/* Section 1: Tool selection */}
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 pl-2 border-l border-[#E8E6E1]">
             <button
               onClick={() => setMode('read')}
               title="Read mode (Esc)"
               className={`px-3 py-2 rounded-md text-sm font-medium transition ${
                 mode === 'read'
-                  ? 'bg-blue-500 text-white'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  ? 'bg-[#E8D7C3] text-[#4A4A4A]'
+                  : 'bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD]'
               }`}>
               Read
             </button>
@@ -167,8 +167,8 @@ export function AnnotateToolbar({
               title="Select shapes (s)"
               className={`px-3 py-2 rounded-md text-sm font-medium transition ${
                 mode === 'select'
-                  ? 'bg-blue-500 text-white'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200 disabled:opacity-50'
+                  ? 'bg-[#E8D7C3] text-[#4A4A4A]'
+                  : 'bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] disabled:opacity-50'
               }`}>
               Select
             </button>
@@ -179,8 +179,8 @@ export function AnnotateToolbar({
               title="Freehand pen (p)"
               className={`px-3 py-2 rounded-md text-sm font-medium transition ${
                 mode === 'pen'
-                  ? 'bg-blue-500 text-white'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200 disabled:opacity-50'
+                  ? 'bg-[#E8D7C3] text-[#4A4A4A]'
+                  : 'bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] disabled:opacity-50'
               }`}>
               Pen
             </button>
@@ -191,8 +191,8 @@ export function AnnotateToolbar({
               title="Rectangle box (r)"
               className={`px-3 py-2 rounded-md text-sm font-medium transition ${
                 mode === 'rect'
-                  ? 'bg-blue-500 text-white'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200 disabled:opacity-50'
+                  ? 'bg-[#E8D7C3] text-[#4A4A4A]'
+                  : 'bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] disabled:opacity-50'
               }`}>
               Box
             </button>
@@ -203,8 +203,8 @@ export function AnnotateToolbar({
               title="Arrow (a)"
               className={`px-3 py-2 rounded-md text-sm font-medium transition ${
                 mode === 'arrow'
-                  ? 'bg-blue-500 text-white'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200 disabled:opacity-50'
+                  ? 'bg-[#E8D7C3] text-[#4A4A4A]'
+                  : 'bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] disabled:opacity-50'
               }`}>
               Arrow
             </button>
@@ -215,8 +215,8 @@ export function AnnotateToolbar({
               title="Eraser — hover to erase shapes (d)"
               className={`px-3 py-2 rounded-md text-sm font-medium transition ${
                 mode === 'erase'
-                  ? 'bg-red-500 text-white'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200 disabled:opacity-50'
+                  ? 'bg-[#FFE5D0] text-[#A84A4A]'
+                  : 'bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] disabled:opacity-50'
               }`}>
               Erase
             </button>
@@ -224,15 +224,15 @@ export function AnnotateToolbar({
 
           {/* Section 2: Color pickers */}
           {isDrawMode && (
-            <div className="flex items-center gap-2 pl-4 border-l border-gray-200">
-              <span className="text-xs text-gray-500 font-medium">Color:</span>
+            <div className="flex items-center gap-2 pl-4 border-l border-[#E8E6E1]">
+              <span className="text-xs text-[#7A7A7A] font-medium">Color:</span>
               {['#e53e3e', '#3b82f6', '#10b981', '#f59e0b', '#000000'].map((c) => (
                 <button
                   key={c}
                   title={`Draw color ${c}`}
                   onClick={() => setStrokeColor(c)}
                   className={`w-6 h-6 rounded-full border-2 transition ${
-                    strokeColor === c ? 'border-gray-800 scale-110 shadow-md' : 'border-gray-300 hover:border-gray-600'
+                    strokeColor === c ? 'border-[#4A4A4A] scale-110 shadow-md ring-2 ring-[#D9A574]' : 'border-[#DDD8D3] hover:border-[#C9C2B8]'
                   }`}
                   style={{ backgroundColor: c }}
                 />
@@ -241,17 +241,17 @@ export function AnnotateToolbar({
           )}
 
           {/* Highlight tool and colors */}
-          <div className="flex items-center gap-2 pl-4 border-l border-gray-200">
+          <div className="flex items-center gap-2 pl-4 border-l border-[#E8E6E1]">
             <button
               onClick={() => { setMode('highlight'); if (hasPendingSelection) commitHighlight(); }}
               disabled={mode !== 'highlight' && !hasPendingSelection}
               title="Highlight selected text (h)"
               className={`px-3 py-2 rounded-md text-sm font-medium transition
                 ${hasPendingSelection
-                  ? 'ring-2 ring-offset-1 ring-gray-400 cursor-pointer'
+                  ? 'ring-2 ring-offset-1 ring-[#D9A574] cursor-pointer'
                   : mode === 'highlight'
-                    ? 'bg-blue-500 text-white'
-                    : 'bg-gray-100 text-gray-400 cursor-not-allowed opacity-50'}`}
+                    ? 'bg-[#E8D7C3] text-[#4A4A4A]'
+                    : 'bg-[#F5F3F0] text-[#AEA9A2] cursor-not-allowed opacity-50'}`}
               style={hasPendingSelection ? { backgroundColor: HIGHLIGHT_COLORS[activeColor], color: '#000' } : {}}>
               Highlight
             </button>
@@ -264,7 +264,7 @@ export function AnnotateToolbar({
                   title={`Highlight color: ${color}`}
                   onClick={() => setActiveColor(color)}
                   className={`w-5 h-5 rounded-full border-2 transition ${
-                    activeColor === color ? 'border-gray-800 scale-110' : 'border-gray-300 hover:border-gray-600'
+                    activeColor === color ? 'border-[#4A4A4A] scale-110 ring-2 ring-[#D9A574]' : 'border-[#DDD8D3] hover:border-[#C9C2B8]'
                   }`}
                   style={{ backgroundColor: HIGHLIGHT_COLORS[color] }}
                 />
@@ -273,15 +273,15 @@ export function AnnotateToolbar({
           </div>
 
           {/* Section 3: History */}
-          <div className="flex items-center gap-1 pl-4 border-l border-gray-200">
+          <div className="flex items-center gap-1 pl-4 border-l border-[#E8E6E1]">
             <button
               onClick={onUndo}
               disabled={!canUndo}
               title="Undo (Ctrl+Z)"
               className={`px-3 py-2 rounded-md text-sm font-medium transition ${
                 canUndo
-                  ? 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                  : 'bg-gray-50 text-gray-400 cursor-not-allowed opacity-50'
+                  ? 'bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD]'
+                  : 'bg-[#F9F8F6] text-[#AEA9A2] cursor-not-allowed opacity-50'
               }`}>
               ↩ Undo
             </button>
@@ -291,66 +291,66 @@ export function AnnotateToolbar({
               title="Redo (Ctrl+Shift+Z)"
               className={`px-3 py-2 rounded-md text-sm font-medium transition ${
                 canRedo
-                  ? 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                  : 'bg-gray-50 text-gray-400 cursor-not-allowed opacity-50'
+                  ? 'bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD]'
+                  : 'bg-[#F9F8F6] text-[#AEA9A2] cursor-not-allowed opacity-50'
               }`}>
               ↪ Redo
             </button>
           </div>
 
           {/* Section 4: Viewport controls */}
-          <div className="flex items-center gap-1 pl-4 border-l border-gray-200">
+          <div className="flex items-center gap-1 pl-4 border-l border-[#E8E6E1]">
             <button
               onClick={onViewTop}
               title="Jump to top (1)"
-              className="px-2 py-2 rounded-md text-xs bg-gray-100 text-gray-600 hover:bg-gray-200 transition">
+              className="px-2 py-2 rounded-md text-xs bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] transition">
               Top
             </button>
             <button
               onClick={onViewMiddle}
               title="Jump to middle (2)"
-              className="px-2 py-2 rounded-md text-xs bg-gray-100 text-gray-600 hover:bg-gray-200 transition">
+              className="px-2 py-2 rounded-md text-xs bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] transition">
               Mid
             </button>
             <button
               onClick={onViewBottom}
               title="Jump to bottom (3)"
-              className="px-2 py-2 rounded-md text-xs bg-gray-100 text-gray-600 hover:bg-gray-200 transition">
+              className="px-2 py-2 rounded-md text-xs bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] transition">
               Bot
             </button>
             <button
               onClick={onViewReset}
               title="Reset view (0)"
-              className="px-2 py-2 rounded-md text-xs bg-gray-100 text-gray-600 hover:bg-gray-200 transition">
+              className="px-2 py-2 rounded-md text-xs bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] transition">
               Reset
             </button>
           </div>
 
           {/* Section 5: Quick actions (only in select mode) */}
           {mode === 'select' && hasSelection && (
-            <div className="flex items-center gap-1 pl-4 border-l border-gray-200">
+            <div className="flex items-center gap-1 pl-4 border-l border-[#E8E6E1]">
               <button
                 onClick={onDuplicate}
                 title="Duplicate selected (Ctrl+D)"
-                className="px-3 py-2 rounded-md text-sm font-medium bg-gray-100 text-gray-600 hover:bg-gray-200 transition">
+                className="px-3 py-2 rounded-md text-sm font-medium bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] transition">
                 Duplicate
               </button>
               <button
                 onClick={onBringToFront}
                 title="Bring to front"
-                className="px-3 py-2 rounded-md text-sm font-medium bg-gray-100 text-gray-600 hover:bg-gray-200 transition">
+                className="px-3 py-2 rounded-md text-sm font-medium bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] transition">
                 Front
               </button>
               <button
                 onClick={onSendToBack}
                 title="Send to back"
-                className="px-3 py-2 rounded-md text-sm font-medium bg-gray-100 text-gray-600 hover:bg-gray-200 transition">
+                className="px-3 py-2 rounded-md text-sm font-medium bg-[#F5F3F0] text-[#6B6B6B] hover:bg-[#EAE5DD] transition">
                 Back
               </button>
               <button
                 onClick={onDeleteSelection}
                 title="Delete selected"
-                className="px-3 py-2 rounded-md text-sm font-medium bg-red-50 text-red-700 hover:bg-red-100 transition">
+                className="px-3 py-2 rounded-md text-sm font-medium bg-[#FFE5D0] text-[#A84A4A] hover:bg-[#FFDAB8] transition">
                 Delete
               </button>
             </div>
@@ -366,12 +366,12 @@ export function AnnotateToolbar({
               onClick={onSave}
               className={`px-4 py-2 rounded-md font-medium text-sm transition ${
                 saveStatus === 'saving'
-                  ? 'bg-blue-400 text-white cursor-wait'
+                  ? 'bg-[#E8D7C3] text-[#4A4A4A] cursor-wait opacity-75'
                   : saveStatus === 'saved'
                     ? 'bg-green-600 text-white'
                     : saveStatus === 'error'
-                      ? 'bg-red-600 text-white'
-                      : 'bg-blue-500 text-white hover:bg-blue-600'
+                      ? 'bg-[#A84A4A] text-white'
+                      : 'bg-[#E8D7C3] text-[#4A4A4A] hover:bg-[#E0CCB5]'
               }`}>
               {saveStatus === 'saving' ? 'Saving…' : saveStatus === 'saved' ? '✓ Saved' : saveStatus === 'error' ? 'Error' : 'Save'}
             </button>
@@ -380,8 +380,8 @@ export function AnnotateToolbar({
               onClick={() => setShowHelp((v) => !v)}
               className={`w-8 h-8 rounded-md text-sm font-bold transition border ${
                 showHelp
-                  ? 'bg-blue-100 border-blue-400 text-blue-700'
-                  : 'border-gray-300 text-gray-500 hover:border-gray-400 hover:bg-gray-50'
+                  ? 'bg-[#F5F3F0] border-[#D9A574] text-[#D9A574]'
+                  : 'border-[#DDD8D3] text-[#7A7A7A] hover:border-[#C9C2B8] hover:bg-[#F9F8F6]'
               }`}
               title="Keyboard shortcuts">
               ?
@@ -391,42 +391,42 @@ export function AnnotateToolbar({
 
         {/* Help panel */}
         {showHelp && (
-          <div className="mt-4 p-4 bg-gray-50 rounded-lg border border-gray-200 text-xs text-gray-700">
+          <div className="mt-4 p-4 bg-[#F9F8F6] rounded-lg border border-[#E8E6E1] text-xs text-[#6B6B6B]">
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
               <div>
-                <div className="font-semibold text-gray-900 mb-2">Tools</div>
+                <div className="font-semibold text-[#4A4A4A] mb-2">Tools</div>
                 <div className="space-y-1">
-                  <div><kbd className="bg-white border border-gray-300 rounded px-1.5 py-0.5 text-xs font-mono">Esc</kbd> Read</div>
-                  <div><kbd className="bg-white border border-gray-300 rounded px-1.5 py-0.5 text-xs font-mono">s</kbd> Select</div>
-                  <div><kbd className="bg-white border border-gray-300 rounded px-1.5 py-0.5 text-xs font-mono">p</kbd> Pen</div>
-                  <div><kbd className="bg-white border border-gray-300 rounded px-1.5 py-0.5 text-xs font-mono">r</kbd> Box</div>
+                  <div><kbd className="bg-white border border-[#DDD8D3] rounded px-1.5 py-0.5 text-xs font-mono text-[#4A4A4A]">Esc</kbd> Read</div>
+                  <div><kbd className="bg-white border border-[#DDD8D3] rounded px-1.5 py-0.5 text-xs font-mono text-[#4A4A4A]">s</kbd> Select</div>
+                  <div><kbd className="bg-white border border-[#DDD8D3] rounded px-1.5 py-0.5 text-xs font-mono text-[#4A4A4A]">p</kbd> Pen</div>
+                  <div><kbd className="bg-white border border-[#DDD8D3] rounded px-1.5 py-0.5 text-xs font-mono text-[#4A4A4A]">r</kbd> Box</div>
                 </div>
               </div>
               <div>
-                <div className="font-semibold text-gray-900 mb-2">Drawing</div>
+                <div className="font-semibold text-[#4A4A4A] mb-2">Drawing</div>
                 <div className="space-y-1">
-                  <div><kbd className="bg-white border border-gray-300 rounded px-1.5 py-0.5 text-xs font-mono">a</kbd> Arrow</div>
-                  <div><kbd className="bg-white border border-gray-300 rounded px-1.5 py-0.5 text-xs font-mono">d</kbd> Erase</div>
-                  <div><kbd className="bg-white border border-gray-300 rounded px-1.5 py-0.5 text-xs font-mono">h</kbd> Highlight</div>
-                  <div><kbd className="bg-white border border-gray-300 rounded px-1.5 py-0.5 text-xs font-mono">Del</kbd> Delete</div>
+                  <div><kbd className="bg-white border border-[#DDD8D3] rounded px-1.5 py-0.5 text-xs font-mono text-[#4A4A4A]">a</kbd> Arrow</div>
+                  <div><kbd className="bg-white border border-[#DDD8D3] rounded px-1.5 py-0.5 text-xs font-mono text-[#4A4A4A]">d</kbd> Erase</div>
+                  <div><kbd className="bg-white border border-[#DDD8D3] rounded px-1.5 py-0.5 text-xs font-mono text-[#4A4A4A]">h</kbd> Highlight</div>
+                  <div><kbd className="bg-white border border-[#DDD8D3] rounded px-1.5 py-0.5 text-xs font-mono text-[#4A4A4A]">Del</kbd> Delete</div>
                 </div>
               </div>
               <div>
-                <div className="font-semibold text-gray-900 mb-2">Edit</div>
+                <div className="font-semibold text-[#4A4A4A] mb-2">Edit</div>
                 <div className="space-y-1">
-                  <div><kbd className="bg-white border border-gray-300 rounded px-1.5 py-0.5 text-xs font-mono">Ctrl Z</kbd> Undo</div>
-                  <div><kbd className="bg-white border border-gray-300 rounded px-1.5 py-0.5 text-xs font-mono">Ctrl ⇧ Z</kbd> Redo</div>
-                  <div><kbd className="bg-white border border-gray-300 rounded px-1.5 py-0.5 text-xs font-mono">Ctrl D</kbd> Duplicate</div>
-                  <div><kbd className="bg-white border border-gray-300 rounded px-1.5 py-0.5 text-xs font-mono">↑/↓/←/→</kbd> Nudge</div>
+                  <div><kbd className="bg-white border border-[#DDD8D3] rounded px-1.5 py-0.5 text-xs font-mono text-[#4A4A4A]">Ctrl Z</kbd> Undo</div>
+                  <div><kbd className="bg-white border border-[#DDD8D3] rounded px-1.5 py-0.5 text-xs font-mono text-[#4A4A4A]">Ctrl ⇧ Z</kbd> Redo</div>
+                  <div><kbd className="bg-white border border-[#DDD8D3] rounded px-1.5 py-0.5 text-xs font-mono text-[#4A4A4A]">Ctrl D</kbd> Duplicate</div>
+                  <div><kbd className="bg-white border border-[#DDD8D3] rounded px-1.5 py-0.5 text-xs font-mono text-[#4A4A4A]">↑/↓/←/→</kbd> Nudge</div>
                 </div>
               </div>
               <div>
-                <div className="font-semibold text-gray-900 mb-2">View</div>
+                <div className="font-semibold text-[#4A4A4A] mb-2">View</div>
                 <div className="space-y-1">
-                  <div><kbd className="bg-white border border-gray-300 rounded px-1.5 py-0.5 text-xs font-mono">1</kbd> Top</div>
-                  <div><kbd className="bg-white border border-gray-300 rounded px-1.5 py-0.5 text-xs font-mono">2</kbd> Mid</div>
-                  <div><kbd className="bg-white border border-gray-300 rounded px-1.5 py-0.5 text-xs font-mono">3</kbd> Bot</div>
-                  <div><kbd className="bg-white border border-gray-300 rounded px-1.5 py-0.5 text-xs font-mono">Space+Drag</kbd> Pan</div>
+                  <div><kbd className="bg-white border border-[#DDD8D3] rounded px-1.5 py-0.5 text-xs font-mono text-[#4A4A4A]">1</kbd> Top</div>
+                  <div><kbd className="bg-white border border-[#DDD8D3] rounded px-1.5 py-0.5 text-xs font-mono text-[#4A4A4A]">2</kbd> Mid</div>
+                  <div><kbd className="bg-white border border-[#DDD8D3] rounded px-1.5 py-0.5 text-xs font-mono text-[#4A4A4A]">3</kbd> Bot</div>
+                  <div><kbd className="bg-white border border-[#DDD8D3] rounded px-1.5 py-0.5 text-xs font-mono text-[#4A4A4A]">Space+Drag</kbd> Pan</div>
                 </div>
               </div>
             </div>
