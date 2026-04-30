@@ -3,6 +3,7 @@ mod config;
 mod db;
 mod error;
 mod models;
+mod realtime;
 mod singlefile;
 
 use axum::{
@@ -21,6 +22,7 @@ use tower_http::cors::{Any, CorsLayer};
 use tracing::{error, info};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
+use crate::realtime::RealtimeHub;
 use crate::singlefile::SingleFileRunner;
 
 /// Middleware to log request timing
@@ -114,6 +116,8 @@ async fn main() {
 
     info!("Database initialized");
 
+    let realtime_hub = std::sync::Arc::new(RealtimeHub::new());
+
     // Build router
     let app = Router::new()
         .route("/health", get(api::health::health_handler))
@@ -127,7 +131,9 @@ async fn main() {
             "/api/sessions/:id/annotations",
             post(api::sessions::save_annotations_handler),
         )
+        .route("/api/rooms/:id/ws", get(api::realtime::room_ws_handler))
         .layer(middleware::from_fn(timing_middleware))
+        .layer(axum::Extension(realtime_hub))
         .layer(
             CorsLayer::new()
                 .allow_origin(Any)

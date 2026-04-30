@@ -31,6 +31,9 @@ interface AnnotateToolbarProps {
   session: GetSessionResponse;
   // Navigation
   onNavigateHome: () => void;
+  // Collaboration
+  participantCount: number;
+  collabStatus: 'connecting' | 'connected' | 'error';
 }
 
 export function AnnotateToolbar({
@@ -39,6 +42,7 @@ export function AnnotateToolbar({
   saveStatus, localDraftStatus, onSave, onUndo, onRedo, canUndo, canRedo,
   showHelp, setShowHelp,
   session, onNavigateHome,
+  participantCount, collabStatus,
 }: AnnotateToolbarProps) {
   const isDrawMode = mode === 'pen' || mode === 'rect' || mode === 'arrow';
 
@@ -76,6 +80,24 @@ export function AnnotateToolbar({
             )}
             <span title={new Date(session.created_at).toLocaleString()}>
               Captured {new Date(session.created_at).toLocaleDateString()}
+            </span>
+            <span className="bg-indigo-50 text-indigo-700 rounded px-2 py-0.5" title="Room presence">
+              {`👥 ${participantCount} online`}
+            </span>
+            <span
+              className={`rounded px-2 py-0.5 ${
+                collabStatus === 'connected'
+                  ? 'bg-green-100 text-green-700'
+                  : collabStatus === 'connecting'
+                    ? 'bg-gray-100 text-gray-600'
+                    : 'bg-red-100 text-red-700'
+              }`}
+              title="Realtime transport status">
+              {collabStatus === 'connected'
+                ? 'Realtime: connected'
+                : collabStatus === 'connecting'
+                  ? 'Realtime: connecting'
+                  : 'Realtime: degraded'}
             </span>
             <span
               className={`rounded px-2 py-0.5 ${

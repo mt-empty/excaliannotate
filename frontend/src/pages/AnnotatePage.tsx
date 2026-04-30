@@ -29,6 +29,8 @@ export default function AnnotatePage() {
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [localDraftStatus, setLocalDraftStatus] = useState<'none' | 'dirty' | 'recovered'>('none');
   const [recoveryPrompt, setRecoveryPrompt] = useState<RecoveryPromptState | null>(null);
+  const [participantCount, setParticipantCount] = useState(0);
+  const [collabStatus, setCollabStatus] = useState<'connecting' | 'connected' | 'error'>('connecting');
   const [showHelp, setShowHelp] = useState(false);
 
   const undoStack = useRef<HistoryCommand[]>([]);
@@ -71,6 +73,10 @@ export default function AnnotatePage() {
 
   // Ref to break the hook-ordering cycle: drawing is defined after iframe
   const setDrawingShapeCountRef = useRef<((n: number) => void) | null>(null);
+  const socketRef = useRef<WebSocket | null>(null);
+  const lastCursorRef = useRef<{ x: number; y: number } | null>(null);
+  const lastPresenceSentAtRef = useRef(0);
+  const lastRealtimeSnapshotRef = useRef<Annotation[]>([]);
 
   // ── Hooks ──────────────────────────────────────────────────────────────────
 
@@ -121,6 +127,11 @@ export default function AnnotatePage() {
     setDrawingShapeCountRef.current = setDrawingShapeCount;
   }, [setDrawingShapeCount]);
 
+  useEffect(() => {
+    if (!session) return;
+    lastRealtimeSnapshotRef.current = session.annotations;
+  }, [session]);
+
   // ── Session load ───────────────────────────────────────────────────────────
 
   useEffect(() => {
@@ -144,6 +155,88 @@ export default function AnnotatePage() {
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load session'))
       .finally(() => setLoading(false));
   }, [sessionId, navigate]);
+
+  // ── Realtime room transport ───────────────────────────────────────────────
+
+  useEffect(() => {
+    if (!sessionId || !session) return;
+
+    const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
+    const wsBase = apiBase.startsWith('https://')
+      ? apiBase.replace('https://', 'wss://')
+      : apiBase.replace('http://', 'ws://');
+
+    const ws = new WebSocket(`${wsBase}/api/rooms/${sessionId}/ws`);
+    socketRef.current = ws;
+
+    const onMessage = (event: MessageEvent<string>) => {
+      try {
+        const payload = JSON.parse(event.data) as {
+          type?: string;
+          participants?: unknown[];
+          event?: string;
+        };
+
+        if (payload.type === 'presence' && Array.isArray(payload.participants)) {
+          setParticipantCount(payload.participants.length);
+        }
+
+        if (payload.type === 'system' && payload.event === 'warning') {
+          setCollabStatus('error');
+        }
+      } catch {
+        // Ignore malformed transport payloads; this is best-effort UI state.
+      }
+    };
+
+    const sendPresence = () => {
+      if (ws.readyState !== WebSocket.OPEN) return;
+      const now = Date.now();
+      if (now - lastPresenceSentAtRef.current < 80) return;
+      lastPresenceSentAtRef.current = now;
+
+      const payload = {
+        type: 'presence',
+        cursor: lastCursorRef.current,
+        viewport: {
+          x: window.scrollX,
+          y: window.scrollY,
+          width: window.innerWidth,
+          height: window.innerHeight,
+        },
+      };
+      ws.send(JSON.stringify(payload));
+    };
+
+    const onMouseMove = (e: MouseEvent) => {
+      lastCursorRef.current = { x: e.clientX, y: e.clientY };
+      sendPresence();
+    };
+    const onViewportChange = () => sendPresence();
+
+    ws.addEventListener('open', () => {
+      setCollabStatus('connected');
+      sendPresence();
+    });
+    ws.addEventListener('message', onMessage);
+    ws.addEventListener('error', () => setCollabStatus('error'));
+    ws.addEventListener('close', () => {
+      setCollabStatus('error');
+      setParticipantCount(0);
+    });
+
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('scroll', onViewportChange, { passive: true });
+    window.addEventListener('resize', onViewportChange);
+
+    return () => {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('scroll', onViewportChange);
+      window.removeEventListener('resize', onViewportChange);
+      ws.close();
+      socketRef.current = null;
+    };
+  }, [sessionId, session]);
 
   // ── Keyboard shortcuts ─────────────────────────────────────────────────────
 
@@ -235,6 +328,56 @@ export default function AnnotatePage() {
     iframeReady,
     konvaReady,
     localDraftStatus,
+    session,
+    sessionId,
+  ]);
+
+  useEffect(() => {
+    if (!sessionId || !session) return;
+    if (!iframeReady || !konvaReady) return;
+
+    const socket = socketRef.current;
+    if (!socket || socket.readyState !== WebSocket.OPEN) return;
+
+    const snapshot = buildAnnotationsSnapshot();
+    const prev = lastRealtimeSnapshotRef.current;
+
+    const idOf = (annotation: Annotation) =>
+      annotation.type === 'highlight' ? annotation.id : 'drawing';
+
+    const prevById = new Map(prev.map((ann) => [idOf(ann), ann]));
+    const nextById = new Map(snapshot.map((ann) => [idOf(ann), ann]));
+
+    for (const [id, ann] of nextById) {
+      const existing = prevById.get(id);
+      const op = !existing ? 'create' : annotationsEqual([existing], [ann]) ? null : 'update';
+      if (!op) continue;
+
+      socket.send(JSON.stringify({
+        type: 'edit',
+        op,
+        annotationId: id,
+        annotation: ann,
+        opId: crypto.randomUUID(),
+      }));
+    }
+
+    for (const [id] of prevById) {
+      if (nextById.has(id)) continue;
+      socket.send(JSON.stringify({
+        type: 'edit',
+        op: 'delete',
+        annotationId: id,
+        opId: crypto.randomUUID(),
+      }));
+    }
+
+    lastRealtimeSnapshotRef.current = snapshot;
+  }, [
+    buildAnnotationsSnapshot,
+    drawingShapeCount,
+    iframeReady,
+    konvaReady,
     session,
     sessionId,
   ]);
@@ -346,6 +489,8 @@ export default function AnnotatePage() {
         showHelp={showHelp}
         setShowHelp={setShowHelp}
         session={session}
+        participantCount={participantCount}
+        collabStatus={collabStatus}
         onNavigateHome={() => { document.title = 'Excaliannote'; navigate('/'); }}
       />
       <div className="flex-1 overflow-auto bg-gray-100">
