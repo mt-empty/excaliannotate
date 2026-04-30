@@ -13,6 +13,7 @@
     "test:ui": "vitest --ui"
   },
   "dependencies": {
+    "@tabler/icons-react": "^3.41.1",
     "konva": "^10.2.3",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
