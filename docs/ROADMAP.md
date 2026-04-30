@@ -22,7 +22,7 @@ A lightweight, reliable web annotation tool: stable tool states, safe undo/redo,
 
 ## Phase A: Interaction Foundation
 
-- [ ] STORY-102 - Tool state machine, ghost previews, and Esc-cancel
+- [x] STORY-102 - Tool state machine, ghost previews, and Esc-cancel
 - [ ] STORY-103 - Basic object selection and Delete key removal
 - [ ] STORY-104 - Redo (Ctrl+Shift+Z) and command-based history
 

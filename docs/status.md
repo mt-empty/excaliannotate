@@ -1,5 +1,11 @@
 # Project Status
 
+## ✅ Phase A (partial): STORY-102 Complete
+
+- **STORY-102** — Tool state machine, ghost previews, and Esc-cancel: **done** (merged to master 2026-04-30)
+
+---
+
 ## ✅ Phase 1 & 2: Backend Complete
 
 ### Phase 1: Backend Skeleton + SingleFile Integration (Completed)

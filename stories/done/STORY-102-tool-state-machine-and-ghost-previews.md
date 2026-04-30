@@ -2,7 +2,7 @@
 id: STORY-102
 title: Tool state machine and ghost-preview commit flow
 phase: A
-status: open
+status: done
 spec:
 branch: story/102-tool-state-machine-and-ghost-previews
 ---
