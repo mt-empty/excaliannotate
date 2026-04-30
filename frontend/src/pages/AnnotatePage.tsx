@@ -65,10 +65,12 @@ export default function AnnotatePage() {
   const {
     mode,
     setMode,
+    drawState,
     strokeColor,
     setStrokeColor,
     drawingShapeCount,
     setDrawingShapeCount,
+    cancelDraw,
   } = drawing;
 
   useEffect(() => {
@@ -100,12 +102,14 @@ export default function AnnotatePage() {
         case 'r': setMode('rect'); break;
         case 'a': setMode('arrow'); break;
         case 'h': setMode('highlight'); break;
-        case 'Escape': setMode('read'); break;
+        case 'Escape':
+          if (!cancelDraw()) setMode('read');
+          break;
       }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [setMode]);
+  }, [setMode, cancelDraw, drawState]);
 
   // ── Save ───────────────────────────────────────────────────────────────────
 

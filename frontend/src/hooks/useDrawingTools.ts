@@ -13,6 +13,8 @@ interface UseDrawingToolsParams {
   pushUndo: (fn: () => void) => void;
 }
 
+type DrawState = 'idle' | 'dragging' | 'committed';
+
 export function useDrawingTools({
   konvaStageRef,
   konvaLayerRef,
@@ -21,12 +23,26 @@ export function useDrawingTools({
   pushUndo,
 }: UseDrawingToolsParams) {
   const [mode, setMode] = useState<ToolMode>('read');
+  const [drawState, setDrawState] = useState<DrawState>('idle');
   const [strokeColor, setStrokeColor] = useState('#e53e3e');
   const [drawingShapeCount, setDrawingShapeCount] = useState(0);
 
   const drawingRef = useRef<Konva.Line | Konva.Rect | Konva.Arrow | null>(null);
   const isDrawingRef = useRef(false);
   const originRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+
+  const cancelDraw = () => {
+    const layer = konvaLayerRef.current;
+    const shape = drawingRef.current;
+    if (!isDrawingRef.current || !shape || !layer) return false;
+
+    isDrawingRef.current = false;
+    drawingRef.current = null;
+    shape.destroy();
+    layer.batchDraw();
+    setDrawState('idle');
+    return true;
+  };
 
   useEffect(() => {
     const stage = konvaStageRef.current;
@@ -39,6 +55,14 @@ export function useDrawingTools({
     if (host) host.style.pointerEvents = isDrawMode ? 'auto' : 'none';
     if (iframeDoc) {
       iframeDoc.body.style.userSelect = isDrawMode ? 'none' : '';
+      iframeDoc.body.style.cursor = mode === 'highlight'
+        ? 'text'
+        : isDrawMode
+          ? 'crosshair'
+          : 'default';
+    }
+    if (host) {
+      host.style.cursor = isDrawMode ? 'crosshair' : 'default';
     }
 
     if (!isDrawMode) return;
@@ -47,6 +71,7 @@ export function useDrawingTools({
 
     const onMouseDown = () => {
       isDrawingRef.current = true;
+      setDrawState('dragging');
       const pos = getPos();
       originRef.current = pos;
 
@@ -55,6 +80,7 @@ export function useDrawingTools({
           points: [pos.x, pos.y],
           stroke: strokeColor,
           strokeWidth: 3,
+          opacity: 0.5,
           tension: 0.4,
           lineCap: 'round',
           lineJoin: 'round',
@@ -65,19 +91,21 @@ export function useDrawingTools({
       } else if (mode === 'rect') {
         const rect = new Konva.Rect({
           x: pos.x, y: pos.y, width: 0, height: 0,
-          stroke: strokeColor, strokeWidth: 2, fill: 'transparent',
+          stroke: strokeColor, strokeWidth: 2, fill: 'transparent', opacity: 0.5,
         });
         layer.add(rect);
         drawingRef.current = rect;
       } else if (mode === 'arrow') {
         const arrow = new Konva.Arrow({
           points: [pos.x, pos.y, pos.x, pos.y],
-          stroke: strokeColor, strokeWidth: 2, fill: strokeColor,
+          stroke: strokeColor, strokeWidth: 2, fill: strokeColor, opacity: 0.5,
           pointerLength: 10, pointerWidth: 8,
         });
         layer.add(arrow);
         drawingRef.current = arrow;
       }
+
+      layer.batchDraw();
     };
 
     const onMouseMove = () => {
@@ -106,8 +134,10 @@ export function useDrawingTools({
       isDrawingRef.current = false;
       const shape = drawingRef.current;
       drawingRef.current = null;
-      layer.batchDraw();
       if (shape) {
+        shape.opacity(1);
+        setDrawState('committed');
+
         const newCount = konvaLayerRef.current?.getChildren().length ?? 1;
         setDrawingShapeCount(newCount);
         pushUndo(() => {
@@ -116,6 +146,8 @@ export function useDrawingTools({
           setDrawingShapeCount((c) => Math.max(0, c - 1));
         });
       }
+      layer.batchDraw();
+      setTimeout(() => setDrawState('idle'), 0);
     };
 
     stage.on('mousedown touchstart', onMouseDown);
@@ -127,16 +159,22 @@ export function useDrawingTools({
       stage.off('mousemove touchmove', onMouseMove);
       stage.off('mouseup touchend', onMouseUp);
       if (host) host.style.pointerEvents = 'none';
-      if (iframeDoc) iframeDoc.body.style.userSelect = '';
+      if (iframeDoc) {
+        iframeDoc.body.style.userSelect = '';
+        iframeDoc.body.style.cursor = '';
+      }
+      if (host) host.style.cursor = '';
     };
   }, [mode, strokeColor, konvaReady, konvaStageRef, konvaLayerRef, iframeDocRef, pushUndo]);
 
   return {
     mode,
     setMode,
+    drawState,
     strokeColor,
     setStrokeColor,
     drawingShapeCount,
     setDrawingShapeCount,
+    cancelDraw,
   };
 }
