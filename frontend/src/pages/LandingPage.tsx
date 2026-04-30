@@ -51,7 +51,7 @@ export default function LandingPage() {
           </p>
         </div>
 
-        <div className="bg-white border border-[#E8E6E1] rounded-lg shadow-sm p-10">
+        <div className="bg-white rounded-xl p-10" style={{ boxShadow: 'var(--shadow-floating)' }}>
           <form onSubmit={handleSubmit}>
             <div className="mb-6">
               <label
@@ -116,7 +116,7 @@ export default function LandingPage() {
             </button>
           </form>
 
-          <div className="mt-8 border-t border-[#E8E6E1] pt-8">
+          <div className="mt-8 pt-8" style={{ borderTop: '1px solid var(--color-border-subtle)' }}>
             <p className="text-sm font-medium text-[#6B6B6B] mb-3">Try these examples:</p>
             <div className="grid grid-cols-2 gap-2">
               <button

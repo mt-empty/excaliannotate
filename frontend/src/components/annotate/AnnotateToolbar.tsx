@@ -67,11 +67,11 @@ export function AnnotateToolbar({
   const isDrawMode = mode === 'pen' || mode === 'rect' || mode === 'arrow';
 
   return (
-    <div className="sticky top-0 z-50 bg-white border-b border-[#E8E6E1] shadow-sm">
+    <div className="sticky top-0 z-50 bg-white shadow-panel" style={{ boxShadow: 'var(--shadow-panel)' }}>
       <div className="max-w-full px-4 py-3">
 
         {/* Top metadata row */}
-        <div className="flex items-center justify-between gap-2 mb-3 min-w-0 pb-3 border-b border-[#E8E6E1]">
+        <div className="flex items-center justify-between gap-2 mb-3 min-w-0 pb-3" style={{ borderBottom: '1px solid var(--color-border-subtle)' }}>
           <div className="flex items-center gap-2 min-w-0">
             <button
               onClick={onNavigateHome}
@@ -419,7 +419,7 @@ export function AnnotateToolbar({
 
         {/* Help panel */}
         {showHelp && (
-          <div className="mt-4 p-4 bg-[#F9F8F6] rounded-lg border border-[#E8E6E1] text-xs text-[#6B6B6B]">
+          <div className="mt-4 p-4 bg-[#F9F8F6] rounded-lg text-xs text-[#6B6B6B]" style={{ boxShadow: 'inset 0 0 0 1px rgba(0,0,0,0.06)' }}>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
               <div>
                 <div className="font-semibold text-[#4A4A4A] mb-2">Tools</div>

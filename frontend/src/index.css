@@ -1,3 +1,24 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root {
+  --color-surface: #FAFAFA;
+  --color-surface-raised: #FFFFFF;
+  --color-surface-low: #F5F3F0;
+  --color-border: #E8E6E1;
+  --color-border-subtle: #F0EDE8;
+  --color-text: #4A4A4A;
+  --color-text-muted: #6B6B6B;
+  --color-brand: #D9A574;
+  --color-brand-active: #C19A6B;
+  --shadow-panel: 0 2px 8px rgba(0,0,0,0.08), 0 0 1px rgba(0,0,0,0.06);
+  --shadow-floating: 0 4px 16px rgba(0,0,0,0.12), 0 0 1px rgba(0,0,0,0.06);
+}
+
+body {
+  font-family: 'Nunito', ui-rounded, system-ui, sans-serif;
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  -webkit-font-smoothing: antialiased;
+}
