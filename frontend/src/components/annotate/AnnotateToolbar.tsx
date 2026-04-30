@@ -24,6 +24,12 @@ interface AnnotateToolbarProps {
   onRedo: () => void;
   canUndo: boolean;
   canRedo: boolean;
+  // Selection actions
+  hasSelection: boolean;
+  onDuplicate: () => void;
+  onBringToFront: () => void;
+  onSendToBack: () => void;
+  onDeleteSelection: () => void;
   // Viewport
   viewLabel: string;
   onViewTop: () => void;
@@ -46,6 +52,7 @@ export function AnnotateToolbar({
   mode, setMode, konvaReady, strokeColor, setStrokeColor, drawingShapeCount,
   activeColor, setActiveColor, hasPendingSelection, commitHighlight, highlightCount,
   saveStatus, localDraftStatus, onSave, onUndo, onRedo, canUndo, canRedo,
+  hasSelection, onDuplicate, onBringToFront, onSendToBack, onDeleteSelection,
   viewLabel, onViewTop, onViewMiddle, onViewBottom, onViewReset,
   showHelp, setShowHelp,
   session, onNavigateHome,
@@ -266,6 +273,36 @@ export function AnnotateToolbar({
               className="px-3 py-1.5 rounded-lg text-sm bg-gray-100 text-gray-600 hover:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed transition">
               ↪ Redo
             </button>
+            <div className="flex items-center gap-1 mx-1 border-r border-gray-200 pr-2">
+              <button
+                onClick={onDuplicate}
+                disabled={!hasSelection}
+                title="Duplicate selected (Ctrl/Cmd+D)"
+                className="px-2 py-1.5 rounded-lg text-sm bg-gray-100 text-gray-600 hover:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed transition">
+                Duplicate
+              </button>
+              <button
+                onClick={onBringToFront}
+                disabled={!hasSelection}
+                title="Bring selected to front"
+                className="px-2 py-1.5 rounded-lg text-sm bg-gray-100 text-gray-600 hover:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed transition">
+                Front
+              </button>
+              <button
+                onClick={onSendToBack}
+                disabled={!hasSelection}
+                title="Send selected to back"
+                className="px-2 py-1.5 rounded-lg text-sm bg-gray-100 text-gray-600 hover:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed transition">
+                Back
+              </button>
+              <button
+                onClick={onDeleteSelection}
+                disabled={!hasSelection}
+                title="Delete selected"
+                className="px-2 py-1.5 rounded-lg text-sm bg-red-50 text-red-700 hover:bg-red-100 disabled:opacity-40 disabled:cursor-not-allowed transition">
+                Delete
+              </button>
+            </div>
             <button
               disabled={saveStatus === 'saving'}
               onClick={onSave}
@@ -302,6 +339,8 @@ export function AnnotateToolbar({
             <span><kbd className="bg-white border border-gray-300 rounded px-1">Ctrl Shift Z</kbd> Redo last action</span>
             <span><kbd className="bg-white border border-gray-300 rounded px-1">1/2/3/0</kbd> View top/mid/bottom/reset</span>
             <span><kbd className="bg-white border border-gray-300 rounded px-1">Space + Drag</kbd> Hand-pan viewport</span>
+            <span><kbd className="bg-white border border-gray-300 rounded px-1">Ctrl D</kbd> Duplicate selected shape</span>
+            <span><kbd className="bg-white border border-gray-300 rounded px-1">Arrows / Shift+Arrows</kbd> Nudge selected (1px / 10px)</span>
             <span className="col-span-2 text-gray-400 pt-1">
               Select text then click Highlight (or press h) to apply. Draw by clicking and dragging on the page.
             </span>

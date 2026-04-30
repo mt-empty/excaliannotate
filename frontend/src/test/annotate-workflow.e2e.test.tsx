@@ -74,9 +74,14 @@ vi.mock('../hooks/useDrawingTools', () => ({
     strokeColor: '#000000',
     setStrokeColor: vi.fn(),
     drawingShapeCount: 1,
+    hasSelection: true,
     setDrawingShapeCount: vi.fn(),
     cancelDraw: vi.fn(() => false),
     deleteSelected: vi.fn(() => false),
+    duplicateSelected: vi.fn(() => false),
+    bringToFront: vi.fn(() => false),
+    sendToBack: vi.fn(() => false),
+    nudgeSelected: vi.fn(() => false),
   }),
 }));
 

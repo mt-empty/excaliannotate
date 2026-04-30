@@ -129,6 +129,11 @@ export default function AnnotatePage() {
     setDrawingShapeCount,
     cancelDraw,
     deleteSelected,
+    hasSelection,
+    duplicateSelected,
+    bringToFront,
+    sendToBack,
+    nudgeSelected,
   } = drawing;
 
   useEffect(() => {
@@ -408,6 +413,11 @@ export default function AnnotatePage() {
         }
         return;
       }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        duplicateSelected();
+        return;
+      }
       switch (e.key) {
         case '1': scrollViewportTo('top'); break;
         case '2': scrollViewportTo('middle'); break;
@@ -423,6 +433,18 @@ export default function AnnotatePage() {
         case 'Backspace':
           if (deleteSelected()) e.preventDefault();
           break;
+        case 'ArrowUp':
+          if (nudgeSelected(0, e.shiftKey ? -10 : -1)) e.preventDefault();
+          break;
+        case 'ArrowDown':
+          if (nudgeSelected(0, e.shiftKey ? 10 : 1)) e.preventDefault();
+          break;
+        case 'ArrowLeft':
+          if (nudgeSelected(e.shiftKey ? -10 : -1, 0)) e.preventDefault();
+          break;
+        case 'ArrowRight':
+          if (nudgeSelected(e.shiftKey ? 10 : 1, 0)) e.preventDefault();
+          break;
         case 'Escape':
           if (!cancelDraw()) setMode('read');
           break;
@@ -430,7 +452,7 @@ export default function AnnotatePage() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [setMode, cancelDraw, deleteSelected, drawState, handleUndo, handleRedo, scrollViewportTo]);
+  }, [setMode, cancelDraw, deleteSelected, drawState, handleUndo, handleRedo, scrollViewportTo, duplicateSelected, nudgeSelected]);
 
   const buildAnnotationsSnapshot = useCallback((): Annotation[] => {
     const annotations: Annotation[] = [...highlight.highlights];
@@ -648,6 +670,11 @@ export default function AnnotatePage() {
         onRedo={handleRedo}
         canUndo={historyState.canUndo}
         canRedo={historyState.canRedo}
+        hasSelection={hasSelection}
+        onDuplicate={duplicateSelected}
+        onBringToFront={bringToFront}
+        onSendToBack={sendToBack}
+        onDeleteSelection={deleteSelected}
         viewLabel={viewLabel}
         onViewTop={() => scrollViewportTo('top')}
         onViewMiddle={() => scrollViewportTo('middle')}

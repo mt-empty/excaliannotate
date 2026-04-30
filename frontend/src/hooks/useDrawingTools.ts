@@ -26,6 +26,7 @@ export function useDrawingTools({
   const [drawState, setDrawState] = useState<DrawState>('idle');
   const [strokeColor, setStrokeColor] = useState('#e53e3e');
   const [drawingShapeCount, setDrawingShapeCount] = useState(0);
+  const [hasSelection, setHasSelection] = useState(false);
 
   const drawingRef = useRef<Konva.Line | Konva.Rect | Konva.Arrow | null>(null);
   const isDrawingRef = useRef(false);
@@ -41,9 +42,140 @@ export function useDrawingTools({
     const tr = transformerRef.current;
     if (!tr || !layer) return;
     selectedShapeRef.current = null;
+    setHasSelection(false);
     tr.nodes([]);
     layer.batchDraw();
   }, [konvaLayerRef]);
+
+  const selectShape = useCallback((shape: Konva.Shape) => {
+    const layer = konvaLayerRef.current;
+    if (!layer) return;
+    selectedShapeRef.current = shape;
+    setHasSelection(true);
+    transformerRef.current?.nodes([shape]);
+    layer.batchDraw();
+  }, [konvaLayerRef]);
+
+  const moveShape = (shape: Konva.Shape, dx: number, dy: number) => {
+    if (shape instanceof Konva.Line || shape instanceof Konva.Arrow) {
+      const points = shape.points();
+      const moved = points.map((v, i) => v + (i % 2 === 0 ? dx : dy));
+      shape.points(moved);
+      return;
+    }
+    if (shape instanceof Konva.Rect) {
+      shape.setAttrs({ x: shape.x() + dx, y: shape.y() + dy });
+      return;
+    }
+    shape.position({ x: shape.x() + dx, y: shape.y() + dy });
+  };
+
+  const bringToFront = useCallback(() => {
+    const layer = konvaLayerRef.current;
+    const shape = selectedShapeRef.current;
+    if (!layer || !shape) return false;
+
+    const prevIndex = shape.zIndex();
+    const children = layer.getChildren();
+    const transformerIndex = transformerRef.current ? children.indexOf(transformerRef.current) : children.length;
+    const targetIndex = Math.max(0, transformerIndex - 1);
+    shape.zIndex(targetIndex);
+    layer.batchDraw();
+
+    pushCommand({
+      undo: () => {
+        shape.zIndex(prevIndex);
+        layer.batchDraw();
+        selectShape(shape);
+      },
+      redo: () => {
+        shape.zIndex(targetIndex);
+        layer.batchDraw();
+        selectShape(shape);
+      },
+    });
+
+    return true;
+  }, [konvaLayerRef, pushCommand, selectShape]);
+
+  const sendToBack = useCallback(() => {
+    const layer = konvaLayerRef.current;
+    const shape = selectedShapeRef.current;
+    if (!layer || !shape) return false;
+
+    const prevIndex = shape.zIndex();
+    const targetIndex = 0;
+    shape.zIndex(targetIndex);
+    layer.batchDraw();
+
+    pushCommand({
+      undo: () => {
+        shape.zIndex(prevIndex);
+        layer.batchDraw();
+        selectShape(shape);
+      },
+      redo: () => {
+        shape.zIndex(targetIndex);
+        layer.batchDraw();
+        selectShape(shape);
+      },
+    });
+
+    return true;
+  }, [konvaLayerRef, pushCommand, selectShape]);
+
+  const nudgeSelected = useCallback((dx: number, dy: number) => {
+    const layer = konvaLayerRef.current;
+    const shape = selectedShapeRef.current;
+    if (!layer || !shape) return false;
+
+    moveShape(shape, dx, dy);
+    layer.batchDraw();
+    pushCommand({
+      undo: () => {
+        moveShape(shape, -dx, -dy);
+        layer.batchDraw();
+        selectShape(shape);
+      },
+      redo: () => {
+        moveShape(shape, dx, dy);
+        layer.batchDraw();
+        selectShape(shape);
+      },
+    });
+    return true;
+  }, [konvaLayerRef, pushCommand, selectShape]);
+
+  const duplicateSelected = useCallback(() => {
+    const layer = konvaLayerRef.current;
+    const source = selectedShapeRef.current;
+    if (!layer || !source) return false;
+
+    const duplicate = source.clone() as Konva.Shape;
+    const delta = 16;
+    moveShape(duplicate, delta, delta);
+    layer.add(duplicate);
+    selectShape(duplicate);
+    setDrawingShapeCount(shapeCount(layer));
+    layer.batchDraw();
+
+    pushCommand({
+      undo: () => {
+        duplicate.remove();
+        setDrawingShapeCount(shapeCount(layer));
+        layer.batchDraw();
+        selectShape(source);
+      },
+      redo: () => {
+        layer.add(duplicate);
+        setDrawingShapeCount(shapeCount(layer));
+        layer.batchDraw();
+        selectShape(duplicate);
+      },
+    });
+
+    return true;
+  }, [konvaLayerRef, pushCommand, selectShape]);
 
   const deleteSelected = useCallback(() => {
     const layer = konvaLayerRef.current;
@@ -234,7 +366,13 @@ export function useDrawingTools({
     const stage = konvaStageRef.current;
     const layer = konvaLayerRef.current;
     if (!stage || !layer || !konvaReady || mode !== 'select') {
-      deselect();
+      selectedShapeRef.current = null;
+      transformerRef.current?.nodes([]);
+      layer?.batchDraw();
+      if (hasSelection) {
+        const raf = window.requestAnimationFrame(() => setHasSelection(false));
+        return () => window.cancelAnimationFrame(raf);
+      }
       return;
     }
 
@@ -259,9 +397,7 @@ export function useDrawingTools({
         return;
       }
 
-      selectedShapeRef.current = clicked;
-      transformerRef.current?.nodes([clicked]);
-      layer.batchDraw();
+      selectShape(clicked);
     };
 
     stage.on('click.select103', onStageClick);
@@ -269,7 +405,7 @@ export function useDrawingTools({
       stage.off('click.select103', onStageClick);
       deselect();
     };
-  }, [mode, konvaReady, konvaStageRef, konvaLayerRef, deselect]);
+  }, [mode, konvaReady, konvaStageRef, konvaLayerRef, deselect, selectShape, hasSelection]);
 
   // ── Erase effect ──────────────────────────────────────────────────────────
   useEffect(() => {
@@ -348,8 +484,13 @@ export function useDrawingTools({
     strokeColor,
     setStrokeColor,
     drawingShapeCount,
+    hasSelection,
     setDrawingShapeCount,
     cancelDraw,
     deleteSelected,
+    duplicateSelected,
+    bringToFront,
+    sendToBack,
+    nudgeSelected,
   };
 }
