@@ -1,8 +1,15 @@
 # Project Status
 
-## ✅ Phase A (partial): STORY-102 Complete
+## ✅ Current Delivery Snapshot (2026-04-30)
 
-- **STORY-102** — Tool state machine, ghost previews, and Esc-cancel: **done** (merged to master 2026-04-30)
+- **STORY-102** Tool state machine + ghost previews: implemented
+- **STORY-103** Basic shape selection + delete: implemented
+- **STORY-104** Command-based undo/redo semantics: implemented
+- **STORY-109** Local draft autosave + recovery flow: implemented
+- **STORY-111** Realtime room baseline (reliable edits + lossy presence): implemented
+- **STORY-112** Reconnect/resync + conflict policy: implemented
+- **STORY-113** Hook/component/E2E coverage expansion: implemented
+- **STORY-114** Release readiness docs + performance budgets: implemented
 
 ---
 
