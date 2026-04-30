@@ -11,9 +11,9 @@ branch: story/113-core-test-coverage-and-e2e
 Lock core UX quality with unit tests for interaction primitives and a full happy-path E2E flow.
 
 ## Acceptance Criteria
-- [ ] Hook tests cover viewport, tool-state, and history edge cases
-- [ ] Component tests cover toolbelt, inspector, and status strip interactions
-- [ ] E2E test covers load, annotate, save, reload, and verify persistence
+- [ ] Hook tests cover tool-state (`useDrawingTools`) and highlight (`useHighlightTools`) edge cases
+- [ ] Component tests cover the toolbar's mode-switching and save-status interactions
+- [ ] E2E test covers load, annotate (draw + highlight), save, reload, and verify persistence
 - [ ] Tests run successfully through project quality gate scripts
 - [ ] No existing frontend tests regress
 

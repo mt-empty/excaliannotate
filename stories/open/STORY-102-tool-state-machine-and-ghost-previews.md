@@ -8,18 +8,20 @@ branch: story/102-tool-state-machine-and-ghost-previews
 ---
 
 ## Goal
-Creation tools share a predictable state machine: idle, preview, commit, cancel, edit.
+Creation tools share a predictable three-state machine: idle → dragging → committed. Cancel is always available with no side effects.
 
 ## Acceptance Criteria
-- [ ] A single source of truth exists for active tool and sub-state transitions
-- [ ] Creation tools render translucent ghost previews while dragging
-- [ ] Esc cancels in-progress creation without side effects
-- [ ] Mouse up/touch end commits creation and leaves object immediately editable/selected
-- [ ] Active tool is visually explicit (cursor and toolbar state always match)
+- [ ] `useDrawingTools` tracks a `drawState: 'idle' | 'dragging' | 'committed'` sub-state alongside `mode`
+- [ ] While `drawState === 'dragging'`, the in-progress shape renders at 50% opacity; on commit it returns to full opacity
+- [ ] Pressing Esc during an active drag destroys the partial shape and produces no undo entry
+- [ ] Mouse-up/touch-end commits the shape and resets `drawState` to `'idle'`
+- [ ] Each draw tool sets a specific CSS cursor: `crosshair` for pen/rect/arrow, `text` for highlight, `default` for read
 
 ## Out of Scope
-- Adding new annotation types beyond existing primitives
+- Post-commit selection or transform handles (STORY-103)
+- Adding new annotation types beyond pen/rect/arrow/highlight
 - Collaboration broadcasts for tool-state events
 
 ## Notes
-- This story should reduce mode bugs and duplicated tool-specific transition logic
+- Ghost opacity is controlled via `shape.opacity(0.5)` on mousedown and `shape.opacity(1)` on mouseup
+- Esc handler in `AnnotatePage` must call a new `cancelDraw()` function exported from `useDrawingTools`
