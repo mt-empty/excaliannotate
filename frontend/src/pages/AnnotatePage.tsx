@@ -32,6 +32,9 @@ export default function AnnotatePage() {
   const [recoveryPrompt, setRecoveryPrompt] = useState<RecoveryPromptState | null>(null);
   const [participantCount, setParticipantCount] = useState(0);
   const [collabStatus, setCollabStatus] = useState<'connecting' | 'connected' | 'resynced' | 'error'>('connecting');
+  const [viewLabel, setViewLabel] = useState('Top');
+  const [isSpacePanActive, setIsSpacePanActive] = useState(false);
+  const [isPanningViewport, setIsPanningViewport] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
 
   const undoStack = useRef<HistoryCommand[]>([]);
@@ -76,6 +79,8 @@ export default function AnnotatePage() {
   const setDrawingShapeCountRef = useRef<((n: number) => void) | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const panStartRef = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const lastCursorRef = useRef<{ x: number; y: number } | null>(null);
   const lastPresenceSentAtRef = useRef(0);
   const lastRealtimeSnapshotRef = useRef<Annotation[]>([]);
@@ -334,6 +339,61 @@ export default function AnnotatePage() {
     };
   }, [applyAuthoritativeAnnotations, sessionId, session]);
 
+  const scrollViewportTo = useCallback((target: 'top' | 'middle' | 'bottom' | 'reset') => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const maxTop = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
+    if (target === 'top' || target === 'reset') {
+      viewport.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+      setViewLabel('Top');
+      return;
+    }
+    if (target === 'middle') {
+      viewport.scrollTo({ top: Math.round(maxTop / 2), behavior: 'smooth' });
+      setViewLabel('Middle');
+      return;
+    }
+    viewport.scrollTo({ top: maxTop, behavior: 'smooth' });
+    setViewLabel('Bottom');
+  }, []);
+
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const onScroll = () => {
+      const maxTop = Math.max(1, viewport.scrollHeight - viewport.clientHeight);
+      const ratio = viewport.scrollTop / maxTop;
+      if (ratio <= 0.05) setViewLabel('Top');
+      else if (ratio >= 0.95) setViewLabel('Bottom');
+      else setViewLabel('Middle');
+    };
+    viewport.addEventListener('scroll', onScroll, { passive: true });
+    return () => viewport.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Space') {
+        if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+        e.preventDefault();
+        setIsSpacePanActive(true);
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space') {
+        setIsSpacePanActive(false);
+        setIsPanningViewport(false);
+        panStartRef.current = null;
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, []);
+
   // ── Keyboard shortcuts ─────────────────────────────────────────────────────
 
   useEffect(() => {
@@ -349,6 +409,10 @@ export default function AnnotatePage() {
         return;
       }
       switch (e.key) {
+        case '1': scrollViewportTo('top'); break;
+        case '2': scrollViewportTo('middle'); break;
+        case '3': scrollViewportTo('bottom'); break;
+        case '0': scrollViewportTo('reset'); break;
         case 's': setMode('select'); break;
         case 'p': setMode('pen'); break;
         case 'r': setMode('rect'); break;
@@ -366,7 +430,7 @@ export default function AnnotatePage() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [setMode, cancelDraw, deleteSelected, drawState, handleUndo, handleRedo]);
+  }, [setMode, cancelDraw, deleteSelected, drawState, handleUndo, handleRedo, scrollViewportTo]);
 
   const buildAnnotationsSnapshot = useCallback((): Annotation[] => {
     const annotations: Annotation[] = [...highlight.highlights];
@@ -584,6 +648,11 @@ export default function AnnotatePage() {
         onRedo={handleRedo}
         canUndo={historyState.canUndo}
         canRedo={historyState.canRedo}
+        viewLabel={viewLabel}
+        onViewTop={() => scrollViewportTo('top')}
+        onViewMiddle={() => scrollViewportTo('middle')}
+        onViewBottom={() => scrollViewportTo('bottom')}
+        onViewReset={() => scrollViewportTo('reset')}
         showHelp={showHelp}
         setShowHelp={setShowHelp}
         session={session}
@@ -591,10 +660,45 @@ export default function AnnotatePage() {
         collabStatus={collabStatus}
         onNavigateHome={() => { document.title = 'Excaliannote'; navigate('/'); }}
       />
-      <div className="flex-1 overflow-auto bg-gray-100">
+      <div ref={viewportRef} className="flex-1 overflow-auto bg-gray-100">
         <div className="max-w-7xl mx-auto p-4">
           <div className="bg-white rounded-lg shadow-lg overflow-hidden relative">
             {!iframeReady && blobUrl && <AnnotateSkeleton />}
+            {(isSpacePanActive || isPanningViewport) && (
+              <div
+                className={`absolute inset-0 z-20 ${isPanningViewport ? 'cursor-grabbing' : 'cursor-grab'}`}
+                onMouseDown={(e) => {
+                  if (!isSpacePanActive) return;
+                  const viewport = viewportRef.current;
+                  if (!viewport) return;
+                  e.preventDefault();
+                  setIsPanningViewport(true);
+                  panStartRef.current = {
+                    x: e.clientX,
+                    y: e.clientY,
+                    left: viewport.scrollLeft,
+                    top: viewport.scrollTop,
+                  };
+                }}
+                onMouseMove={(e) => {
+                  if (!isPanningViewport || !panStartRef.current) return;
+                  const viewport = viewportRef.current;
+                  if (!viewport) return;
+                  const dx = e.clientX - panStartRef.current.x;
+                  const dy = e.clientY - panStartRef.current.y;
+                  viewport.scrollLeft = panStartRef.current.left - dx;
+                  viewport.scrollTop = panStartRef.current.top - dy;
+                }}
+                onMouseUp={() => {
+                  setIsPanningViewport(false);
+                  panStartRef.current = null;
+                }}
+                onMouseLeave={() => {
+                  setIsPanningViewport(false);
+                  panStartRef.current = null;
+                }}
+              />
+            )}
             {blobUrl ? (
               <iframe
                 ref={iframeRef}

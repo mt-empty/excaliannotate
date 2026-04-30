@@ -24,6 +24,12 @@ interface AnnotateToolbarProps {
   onRedo: () => void;
   canUndo: boolean;
   canRedo: boolean;
+  // Viewport
+  viewLabel: string;
+  onViewTop: () => void;
+  onViewMiddle: () => void;
+  onViewBottom: () => void;
+  onViewReset: () => void;
   // Help
   showHelp: boolean;
   setShowHelp: React.Dispatch<React.SetStateAction<boolean>>;
@@ -40,6 +46,7 @@ export function AnnotateToolbar({
   mode, setMode, konvaReady, strokeColor, setStrokeColor, drawingShapeCount,
   activeColor, setActiveColor, hasPendingSelection, commitHighlight, highlightCount,
   saveStatus, localDraftStatus, onSave, onUndo, onRedo, canUndo, canRedo,
+  viewLabel, onViewTop, onViewMiddle, onViewBottom, onViewReset,
   showHelp, setShowHelp,
   session, onNavigateHome,
   participantCount, collabStatus,
@@ -216,6 +223,35 @@ export function AnnotateToolbar({
           </div>
 
           <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 mr-2 border-r border-gray-200 pr-2">
+              <button
+                onClick={onViewTop}
+                title="Jump to top (1)"
+                className="px-2 py-1.5 rounded-lg text-sm bg-gray-100 text-gray-600 hover:bg-gray-200 transition">
+                Top
+              </button>
+              <button
+                onClick={onViewMiddle}
+                title="Jump to middle (2)"
+                className="px-2 py-1.5 rounded-lg text-sm bg-gray-100 text-gray-600 hover:bg-gray-200 transition">
+                Mid
+              </button>
+              <button
+                onClick={onViewBottom}
+                title="Jump to bottom (3)"
+                className="px-2 py-1.5 rounded-lg text-sm bg-gray-100 text-gray-600 hover:bg-gray-200 transition">
+                Bottom
+              </button>
+              <button
+                onClick={onViewReset}
+                title="Reset view (0)"
+                className="px-2 py-1.5 rounded-lg text-sm bg-gray-100 text-gray-600 hover:bg-gray-200 transition">
+                Reset
+              </button>
+              <span className="ml-1 text-xs text-gray-500 bg-gray-50 px-2 py-1 rounded" title="Current viewport">
+                {viewLabel}
+              </span>
+            </div>
             <button
               onClick={onUndo}
               disabled={!canUndo}
@@ -264,6 +300,8 @@ export function AnnotateToolbar({
             <span><kbd className="bg-white border border-gray-300 rounded px-1">Del</kbd> Delete selected shape</span>
             <span><kbd className="bg-white border border-gray-300 rounded px-1">Ctrl Z</kbd> Undo last action</span>
             <span><kbd className="bg-white border border-gray-300 rounded px-1">Ctrl Shift Z</kbd> Redo last action</span>
+            <span><kbd className="bg-white border border-gray-300 rounded px-1">1/2/3/0</kbd> View top/mid/bottom/reset</span>
+            <span><kbd className="bg-white border border-gray-300 rounded px-1">Space + Drag</kbd> Hand-pan viewport</span>
             <span className="col-span-2 text-gray-400 pt-1">
               Select text then click Highlight (or press h) to apply. Draw by clicking and dragging on the page.
             </span>

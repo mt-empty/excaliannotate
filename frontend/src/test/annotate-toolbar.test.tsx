@@ -22,6 +22,11 @@ const baseProps = {
   onRedo: vi.fn(),
   canUndo: false,
   canRedo: false,
+  viewLabel: 'Top',
+  onViewTop: vi.fn(),
+  onViewMiddle: vi.fn(),
+  onViewBottom: vi.fn(),
+  onViewReset: vi.fn(),
   showHelp: false,
   setShowHelp: vi.fn(),
   session: {

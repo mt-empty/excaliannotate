@@ -63,9 +63,19 @@ Exit criteria:
 
 ---
 
+## Phase G: UX Polish (Excalidraw-inspired)
+
+- [ ] STORY-115 - Viewport controls (zoom, reset, space-drag pan)
+- [ ] STORY-116 - Selected object quick actions (duplicate, z-order, nudge)
+
+Exit criteria:
+- Navigation and object-edit flow feels explicit and keyboard-friendly
+- Quick-action flows are undoable and predictable
+
+---
+
 ## Out of Scope
 
-- Custom pan/zoom viewport (the iframe scrolls natively — browser handles this)
 - Full inspector / left sidebar panels
 - Layered renderer rewrites or spatial index structures (Konva handles these)
 - Operation schema / CRDT architecture ahead of actual collaboration need
