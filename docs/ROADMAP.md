@@ -65,12 +65,25 @@ Exit criteria:
 
 ## Phase G: UX Polish (Excalidraw-inspired)
 
-- [ ] STORY-115 - Viewport controls (zoom, reset, space-drag pan)
-- [ ] STORY-116 - Selected object quick actions (duplicate, z-order, nudge)
+- [x] STORY-115 - Viewport controls (zoom, reset, space-drag pan)
+- [x] STORY-116 - Selected object quick actions (duplicate, z-order, nudge)
 
 Exit criteria:
 - Navigation and object-edit flow feels explicit and keyboard-friendly
 - Quick-action flows are undoable and predictable
+
+---
+
+## Phase H: UI Visual Polish (Excalidraw-aligned Design)
+
+- [ ] STORY-117 - Home page visual polish (hero, input styling, CTA refinement)
+- [ ] STORY-118 - Loading page spinner and status messaging
+- [ ] STORY-119 - Annotation page toolbar and UI polish
+
+Exit criteria:
+- Visual design is clean, minimalist, and aligned with Excalidraw aesthetic
+- All pages are polished, accessible, and responsive
+- UI feels professional and inviting to users
 
 ---
 

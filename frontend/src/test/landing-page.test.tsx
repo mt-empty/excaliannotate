@@ -38,7 +38,7 @@ function urlInput() {
 }
 
 function submitButton() {
-  return screen.getByRole('button', { name: /annotate/i });
+  return screen.getByRole('button', { name: /start/i });
 }
 
 // ─── Tests ────────────────────────────────────────────────────────────────────
