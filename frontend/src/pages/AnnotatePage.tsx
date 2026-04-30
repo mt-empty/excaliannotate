@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { apiClient } from '../services/api';
 import type { GetSessionResponse, Annotation, DrawingAnnotation } from '../services/schemas';
+import { annotationsEqual, draftStorageKey, parseDraft, serializeDraft } from '../lib/draft-utils';
 import { useIframeAnnotator } from '../hooks/useIframeAnnotator';
 import { useHighlightTools } from '../hooks/useHighlightTools';
 import { useDrawingTools } from '../hooks/useDrawingTools';
@@ -13,6 +14,11 @@ type HistoryCommand = {
   redo: () => void;
 };
 
+type RecoveryPromptState = {
+  server: GetSessionResponse;
+  localAnnotations: Annotation[];
+};
+
 export default function AnnotatePage() {
   const { sessionId } = useParams<{ sessionId: string }>();
   const navigate = useNavigate();
@@ -21,6 +27,8 @@ export default function AnnotatePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [localDraftStatus, setLocalDraftStatus] = useState<'none' | 'dirty' | 'recovered'>('none');
+  const [recoveryPrompt, setRecoveryPrompt] = useState<RecoveryPromptState | null>(null);
   const [showHelp, setShowHelp] = useState(false);
 
   const undoStack = useRef<HistoryCommand[]>([]);
@@ -117,8 +125,22 @@ export default function AnnotatePage() {
 
   useEffect(() => {
     if (!sessionId) { navigate('/'); return; }
+
     apiClient.getSession(sessionId)
-      .then((data) => setSession(data))
+      .then((data) => {
+        const key = draftStorageKey(sessionId);
+        const draft = parseDraft(localStorage.getItem(key));
+
+        if (draft && !annotationsEqual(draft.annotations, data.annotations)) {
+          setRecoveryPrompt({
+            server: data,
+            localAnnotations: draft.annotations,
+          });
+          return;
+        }
+
+        setSession(data);
+      })
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load session'))
       .finally(() => setLoading(false));
   }, [sessionId, navigate]);
@@ -157,29 +179,84 @@ export default function AnnotatePage() {
     return () => window.removeEventListener('keydown', handler);
   }, [setMode, cancelDraw, deleteSelected, drawState, handleUndo, handleRedo]);
 
-  // ── Save ───────────────────────────────────────────────────────────────────
-
-  const handleSave = useCallback(async () => {
-    if (!sessionId) return;
-    setSaveStatus('saving');
-    try {
-      const annotations: Annotation[] = [...highlight.highlights];
-      if (konvaStageRef.current && konvaLayerRef.current &&
-          konvaLayerRef.current.getChildren().length > 0) {
+  const buildAnnotationsSnapshot = useCallback((): Annotation[] => {
+    const annotations: Annotation[] = [...highlight.highlights];
+    if (konvaStageRef.current && konvaLayerRef.current) {
+      const shapeCount = konvaLayerRef.current
+        .getChildren()
+        .filter((n) => !n.className.includes('Transformer')).length;
+      if (shapeCount > 0) {
         const drawingAnn: DrawingAnnotation = {
           type: 'drawing',
           canvas: konvaStageRef.current.toJSON(),
         };
         annotations.push(drawingAnn);
       }
+    }
+    return annotations;
+  }, [highlight.highlights, konvaLayerRef, konvaStageRef]);
+
+  const handleRecoveryChoice = useCallback((choice: 'keep-local' | 'keep-server' | 'discard') => {
+    if (!sessionId || !recoveryPrompt) return;
+    const key = draftStorageKey(sessionId);
+
+    if (choice === 'keep-local') {
+      setSession({ ...recoveryPrompt.server, annotations: recoveryPrompt.localAnnotations });
+      setLocalDraftStatus('recovered');
+    } else if (choice === 'keep-server') {
+      setSession(recoveryPrompt.server);
+      localStorage.removeItem(key);
+      setLocalDraftStatus('none');
+    } else {
+      setSession({ ...recoveryPrompt.server, annotations: [] });
+      localStorage.removeItem(key);
+      setLocalDraftStatus('none');
+    }
+
+    setRecoveryPrompt(null);
+  }, [recoveryPrompt, sessionId]);
+
+  useEffect(() => {
+    if (!sessionId || !session) return;
+    if (!iframeReady || !konvaReady) return;
+
+    const snapshot = buildAnnotationsSnapshot();
+    if (annotationsEqual(snapshot, session.annotations)) return;
+
+    const key = draftStorageKey(sessionId);
+    localStorage.setItem(key, serializeDraft(sessionId, snapshot));
+    if (localDraftStatus !== 'dirty') {
+      const raf = window.requestAnimationFrame(() => setLocalDraftStatus('dirty'));
+      return () => window.cancelAnimationFrame(raf);
+    }
+  }, [
+    buildAnnotationsSnapshot,
+    drawingShapeCount,
+    iframeReady,
+    konvaReady,
+    localDraftStatus,
+    session,
+    sessionId,
+  ]);
+
+  // ── Save ───────────────────────────────────────────────────────────────────
+
+  const handleSave = useCallback(async () => {
+    if (!sessionId || !session) return;
+    setSaveStatus('saving');
+    try {
+      const annotations = buildAnnotationsSnapshot();
       await apiClient.saveAnnotations(sessionId, annotations);
+      localStorage.removeItem(draftStorageKey(sessionId));
+      setSession({ ...session, annotations });
+      setLocalDraftStatus('none');
       setSaveStatus('saved');
       setTimeout(() => setSaveStatus('idle'), 2000);
     } catch {
       setSaveStatus('error');
       setTimeout(() => setSaveStatus('idle'), 3000);
     }
-  }, [sessionId, highlight.highlights, konvaLayerRef, konvaStageRef]);
+  }, [buildAnnotationsSnapshot, session, sessionId]);
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
@@ -195,6 +272,36 @@ export default function AnnotatePage() {
   }
 
   if (error || !session) {
+    if (recoveryPrompt) {
+      return (
+        <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+          <div className="max-w-lg w-full bg-white rounded-lg shadow-lg p-8">
+            <h2 className="text-xl font-semibold text-gray-900 mb-2">Recover Local Draft?</h2>
+            <p className="text-gray-600 mb-6">
+              We found a local draft that differs from the server copy for this session.
+            </p>
+            <div className="grid gap-2">
+              <button
+                onClick={() => handleRecoveryChoice('keep-local')}
+                className="w-full bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition">
+                Keep Local Draft
+              </button>
+              <button
+                onClick={() => handleRecoveryChoice('keep-server')}
+                className="w-full bg-gray-100 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-200 transition">
+                Keep Server Version
+              </button>
+              <button
+                onClick={() => handleRecoveryChoice('discard')}
+                className="w-full bg-red-100 text-red-700 px-4 py-2 rounded-lg hover:bg-red-200 transition">
+                Discard Both and Start Blank
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
         <div className="max-w-md w-full bg-white rounded-lg shadow-lg p-8 text-center">
@@ -230,6 +337,7 @@ export default function AnnotatePage() {
         commitHighlight={highlight.commitHighlight}
         highlightCount={highlight.highlights.length}
         saveStatus={saveStatus}
+        localDraftStatus={localDraftStatus}
         onSave={handleSave}
         onUndo={handleUndo}
         onRedo={handleRedo}

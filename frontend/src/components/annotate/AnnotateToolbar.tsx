@@ -17,6 +17,7 @@ interface AnnotateToolbarProps {
   highlightCount: number;
   // Save
   saveStatus: 'idle' | 'saving' | 'saved' | 'error';
+  localDraftStatus: 'none' | 'dirty' | 'recovered';
   onSave: () => void;
   // Undo
   onUndo: () => void;
@@ -35,7 +36,7 @@ interface AnnotateToolbarProps {
 export function AnnotateToolbar({
   mode, setMode, konvaReady, strokeColor, setStrokeColor, drawingShapeCount,
   activeColor, setActiveColor, hasPendingSelection, commitHighlight, highlightCount,
-  saveStatus, onSave, onUndo, onRedo, canUndo, canRedo,
+  saveStatus, localDraftStatus, onSave, onUndo, onRedo, canUndo, canRedo,
   showHelp, setShowHelp,
   session, onNavigateHome,
 }: AnnotateToolbarProps) {
@@ -75,6 +76,21 @@ export function AnnotateToolbar({
             )}
             <span title={new Date(session.created_at).toLocaleString()}>
               Captured {new Date(session.created_at).toLocaleDateString()}
+            </span>
+            <span
+              className={`rounded px-2 py-0.5 ${
+                localDraftStatus === 'dirty'
+                  ? 'bg-amber-100 text-amber-700'
+                  : localDraftStatus === 'recovered'
+                    ? 'bg-blue-100 text-blue-700'
+                    : 'bg-gray-100 text-gray-500'
+              }`}
+              title="Local draft status">
+              {localDraftStatus === 'dirty'
+                ? 'Local draft: unsynced'
+                : localDraftStatus === 'recovered'
+                  ? 'Local draft: recovered'
+                  : 'Local draft: clean'}
             </span>
           </div>
         </div>
