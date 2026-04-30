@@ -10,7 +10,7 @@ interface UseDrawingToolsParams {
   konvaLayerRef: RefObject<Konva.Layer | null>;
   iframeDocRef: RefObject<Document | null>;
   konvaReady: boolean;
-  pushUndo: (fn: () => void) => void;
+  pushCommand: (cmd: { undo: () => void; redo: () => void }) => void;
 }
 
 type DrawState = 'idle' | 'dragging' | 'committed';
@@ -20,7 +20,7 @@ export function useDrawingTools({
   konvaLayerRef,
   iframeDocRef,
   konvaReady,
-  pushUndo,
+  pushCommand,
 }: UseDrawingToolsParams) {
   const [mode, setMode] = useState<ToolMode>('select');
   const [drawState, setDrawState] = useState<DrawState>('idle');
@@ -32,6 +32,9 @@ export function useDrawingTools({
   const originRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const selectedShapeRef = useRef<Konva.Shape | null>(null);
   const transformerRef = useRef<Konva.Transformer | null>(null);
+
+  const shapeCount = (layer: Konva.Layer) =>
+    layer.getChildren().filter((n) => !(n instanceof Konva.Transformer)).length;
 
   const deselect = useCallback(() => {
     const layer = konvaLayerRef.current;
@@ -53,15 +56,23 @@ export function useDrawingTools({
     layer.batchDraw();
     setDrawingShapeCount(layer.getChildren().filter((n) => !(n instanceof Konva.Transformer)).length);
 
-    pushUndo(() => {
-      layer.add(shape);
-      shape.zIndex(prevIndex);
-      layer.batchDraw();
-      setDrawingShapeCount((c) => c + 1);
+    pushCommand({
+      undo: () => {
+        layer.add(shape);
+        shape.zIndex(prevIndex);
+        layer.batchDraw();
+        setDrawingShapeCount(shapeCount(layer));
+      },
+      redo: () => {
+        shape.remove();
+        deselect();
+        layer.batchDraw();
+        setDrawingShapeCount(shapeCount(layer));
+      },
     });
 
     return true;
-  }, [deselect, konvaLayerRef, pushUndo]);
+  }, [deselect, konvaLayerRef, pushCommand]);
 
   const cancelDraw = () => {
     const layer = konvaLayerRef.current;
@@ -182,12 +193,19 @@ export function useDrawingTools({
         shape.opacity(1);
         setDrawState('committed');
 
-        const newCount = konvaLayerRef.current?.getChildren().length ?? 1;
+        const newCount = konvaLayerRef.current ? shapeCount(konvaLayerRef.current) : 1;
         setDrawingShapeCount(newCount);
-        pushUndo(() => {
-          shape.destroy();
-          layer.batchDraw();
-          setDrawingShapeCount((c) => Math.max(0, c - 1));
+        pushCommand({
+          undo: () => {
+            shape.remove();
+            layer.batchDraw();
+            setDrawingShapeCount(shapeCount(layer));
+          },
+          redo: () => {
+            layer.add(shape);
+            layer.batchDraw();
+            setDrawingShapeCount(shapeCount(layer));
+          },
         });
       }
       layer.batchDraw();
@@ -209,7 +227,7 @@ export function useDrawingTools({
       }
       if (host) host.style.cursor = '';
     };
-  }, [mode, strokeColor, konvaReady, konvaStageRef, konvaLayerRef, iframeDocRef, pushUndo]);
+  }, [mode, strokeColor, konvaReady, konvaStageRef, konvaLayerRef, iframeDocRef, pushCommand]);
 
   // ── Selection effect (single-select) ─────────────────────────────────────
   useEffect(() => {
@@ -266,14 +284,23 @@ export function useDrawingTools({
     const eraseAt = (x: number, y: number) => {
       const shape = stage.getIntersection({ x, y });
       if (!shape || shape instanceof Konva.Transformer) return;
-      shape.destroy();
+      const prevIndex = shape.zIndex();
+      shape.remove();
       layer.batchDraw();
-      setDrawingShapeCount(layer.getChildren().length);
+      setDrawingShapeCount(shapeCount(layer));
       const captured = shape;
-      pushUndo(() => {
-        layer.add(captured);
-        layer.batchDraw();
-        setDrawingShapeCount((c) => c + 1);
+      pushCommand({
+        undo: () => {
+          layer.add(captured);
+          captured.zIndex(prevIndex);
+          layer.batchDraw();
+          setDrawingShapeCount(shapeCount(layer));
+        },
+        redo: () => {
+          captured.remove();
+          layer.batchDraw();
+          setDrawingShapeCount(shapeCount(layer));
+        },
       });
     };
 
@@ -312,7 +339,7 @@ export function useDrawingTools({
       stage.off('mousemove.erase');
       stage.off('mouseup.erase');
     };
-  }, [mode, konvaReady, konvaStageRef, konvaLayerRef, pushUndo]);
+  }, [mode, konvaReady, konvaStageRef, konvaLayerRef, pushCommand]);
 
   return {
     mode,

@@ -20,6 +20,9 @@ interface AnnotateToolbarProps {
   onSave: () => void;
   // Undo
   onUndo: () => void;
+  onRedo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
   // Help
   showHelp: boolean;
   setShowHelp: React.Dispatch<React.SetStateAction<boolean>>;
@@ -32,7 +35,7 @@ interface AnnotateToolbarProps {
 export function AnnotateToolbar({
   mode, setMode, konvaReady, strokeColor, setStrokeColor, drawingShapeCount,
   activeColor, setActiveColor, hasPendingSelection, commitHighlight, highlightCount,
-  saveStatus, onSave, onUndo,
+  saveStatus, onSave, onUndo, onRedo, canUndo, canRedo,
   showHelp, setShowHelp,
   session, onNavigateHome,
 }: AnnotateToolbarProps) {
@@ -173,9 +176,17 @@ export function AnnotateToolbar({
           <div className="flex items-center gap-2">
             <button
               onClick={onUndo}
+              disabled={!canUndo}
               title="Undo (Ctrl+Z)"
-              className="px-3 py-1.5 rounded-lg text-sm bg-gray-100 text-gray-600 hover:bg-gray-200 transition">
+              className="px-3 py-1.5 rounded-lg text-sm bg-gray-100 text-gray-600 hover:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed transition">
               ↩ Undo
+            </button>
+            <button
+              onClick={onRedo}
+              disabled={!canRedo}
+              title="Redo (Ctrl+Shift+Z)"
+              className="px-3 py-1.5 rounded-lg text-sm bg-gray-100 text-gray-600 hover:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed transition">
+              ↪ Redo
             </button>
             <button
               disabled={saveStatus === 'saving'}
@@ -210,6 +221,7 @@ export function AnnotateToolbar({
             <span><kbd className="bg-white border border-gray-300 rounded px-1">a</kbd> Arrow</span>
             <span><kbd className="bg-white border border-gray-300 rounded px-1">Del</kbd> Delete selected shape</span>
             <span><kbd className="bg-white border border-gray-300 rounded px-1">Ctrl Z</kbd> Undo last action</span>
+            <span><kbd className="bg-white border border-gray-300 rounded px-1">Ctrl Shift Z</kbd> Redo last action</span>
             <span className="col-span-2 text-gray-400 pt-1">
               Select text then click Highlight (or press h) to apply. Draw by clicking and dragging on the page.
             </span>

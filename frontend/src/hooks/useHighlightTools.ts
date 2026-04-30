@@ -15,10 +15,10 @@ import type { HighlightAnnotation } from '../services/schemas';
 interface UseHighlightToolsParams {
   iframeDocRef: RefObject<Document | null>;
   iframeWinRef: RefObject<Window | null>;
-  pushUndo: (fn: () => void) => void;
+  pushCommand: (cmd: { undo: () => void; redo: () => void }) => void;
 }
 
-export function useHighlightTools({ iframeDocRef, iframeWinRef, pushUndo }: UseHighlightToolsParams) {
+export function useHighlightTools({ iframeDocRef, iframeWinRef, pushCommand }: UseHighlightToolsParams) {
   const [highlights, setHighlights] = useState<HighlightAnnotation[]>([]);
   const [activeColor, setActiveColor] = useState<HighlightColor>('yellow');
   const [hasPendingSelection, setHasPendingSelection] = useState(false);
@@ -74,23 +74,37 @@ export function useHighlightTools({ iframeDocRef, iframeWinRef, pushUndo }: UseH
     const newId = generateId();
     const capturedRange = range;
     const capturedKey = key;
-    pushUndo(() => {
-      const hlObj = liveHighlightsRef.current.get(capturedKey);
-      if (hlObj) hlObj.delete(capturedRange);
-      setHighlights((prev) => prev.filter((h) => h.id !== newId));
+    const capturedHighlight: HighlightAnnotation = {
+      type: 'highlight',
+      id: newId,
+      color: activeColor,
+      text: exact,
+      selector: { exact, prefix, suffix, blockSelector: sel },
+    };
+
+    pushCommand({
+      undo: () => {
+        const hlObj = liveHighlightsRef.current.get(capturedKey);
+        if (hlObj) hlObj.delete(capturedRange);
+        setHighlights((prev) => prev.filter((h) => h.id !== newId));
+      },
+      redo: () => {
+        let hlObj = liveHighlightsRef.current.get(capturedKey);
+        if (!hlObj) {
+          hlObj = new iframeWin.Highlight(capturedRange);
+          iframeWin.CSS.highlights.set(capturedKey, hlObj);
+          liveHighlightsRef.current.set(capturedKey, hlObj);
+        } else {
+          hlObj.add(capturedRange);
+        }
+        setHighlights((prev) =>
+          prev.some((h) => h.id === newId) ? prev : [...prev, capturedHighlight],
+        );
+      },
     });
 
-    setHighlights((prev) => [
-      ...prev,
-      {
-        type: 'highlight' as const,
-        id: newId,
-        color: activeColor,
-        text: exact,
-        selector: { exact, prefix, suffix, blockSelector: sel },
-      },
-    ]);
-  }, [activeColor, iframeWinRef, pushUndo]);
+    setHighlights((prev) => [...prev, capturedHighlight]);
+  }, [activeColor, iframeWinRef, pushCommand]);
 
   /**
    * Restore saved highlights after iframe reload.

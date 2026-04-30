@@ -8,6 +8,11 @@ import { useDrawingTools } from '../hooks/useDrawingTools';
 import { AnnotateToolbar } from '../components/annotate/AnnotateToolbar';
 import { AnnotateSkeleton } from '../components/annotate/AnnotateSkeleton';
 
+type HistoryCommand = {
+  undo: () => void;
+  redo: () => void;
+};
+
 export default function AnnotatePage() {
   const { sessionId } = useParams<{ sessionId: string }>();
   const navigate = useNavigate();
@@ -18,8 +23,38 @@ export default function AnnotatePage() {
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [showHelp, setShowHelp] = useState(false);
 
-  const undoStack = useRef<Array<() => void>>([]);
-  const pushUndo = useCallback((fn: () => void) => { undoStack.current.push(fn); }, []);
+  const undoStack = useRef<HistoryCommand[]>([]);
+  const redoStack = useRef<HistoryCommand[]>([]);
+  const [historyState, setHistoryState] = useState({ canUndo: false, canRedo: false });
+
+  const syncHistoryState = useCallback(() => {
+    setHistoryState({
+      canUndo: undoStack.current.length > 0,
+      canRedo: redoStack.current.length > 0,
+    });
+  }, []);
+
+  const pushCommand = useCallback((cmd: HistoryCommand) => {
+    undoStack.current.push(cmd);
+    redoStack.current = [];
+    syncHistoryState();
+  }, [syncHistoryState]);
+
+  const handleUndo = useCallback(() => {
+    const cmd = undoStack.current.pop();
+    if (!cmd) return;
+    cmd.undo();
+    redoStack.current.push(cmd);
+    syncHistoryState();
+  }, [syncHistoryState]);
+
+  const handleRedo = useCallback(() => {
+    const cmd = redoStack.current.pop();
+    if (!cmd) return;
+    cmd.redo();
+    undoStack.current.push(cmd);
+    syncHistoryState();
+  }, [syncHistoryState]);
 
   // Shared iframe refs owned by the orchestrator — written by useIframeAnnotator,
   // read by useHighlightTools (both need them, passing avoids circular hook deps)
@@ -31,7 +66,7 @@ export default function AnnotatePage() {
 
   // ── Hooks ──────────────────────────────────────────────────────────────────
 
-  const highlight = useHighlightTools({ iframeDocRef, iframeWinRef, pushUndo });
+  const highlight = useHighlightTools({ iframeDocRef, iframeWinRef, pushCommand });
 
   const iframe = useIframeAnnotator({
     session,
@@ -49,7 +84,7 @@ export default function AnnotatePage() {
     konvaLayerRef: iframe.konvaLayerRef,
     iframeDocRef,
     konvaReady: iframe.konvaReady,
-    pushUndo,
+    pushCommand,
   });
 
   const {
@@ -95,7 +130,11 @@ export default function AnnotatePage() {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
         e.preventDefault();
-        undoStack.current.pop()?.();
+        if (e.shiftKey) {
+          handleRedo();
+        } else {
+          handleUndo();
+        }
         return;
       }
       switch (e.key) {
@@ -116,7 +155,7 @@ export default function AnnotatePage() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [setMode, cancelDraw, deleteSelected, drawState]);
+  }, [setMode, cancelDraw, deleteSelected, drawState, handleUndo, handleRedo]);
 
   // ── Save ───────────────────────────────────────────────────────────────────
 
@@ -192,7 +231,10 @@ export default function AnnotatePage() {
         highlightCount={highlight.highlights.length}
         saveStatus={saveStatus}
         onSave={handleSave}
-        onUndo={() => undoStack.current.pop()?.()}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        canUndo={historyState.canUndo}
+        canRedo={historyState.canRedo}
         showHelp={showHelp}
         setShowHelp={setShowHelp}
         session={session}
