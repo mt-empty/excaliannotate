@@ -1,0 +1,36 @@
+[tools]
+rust = "1.92.0"
+node = "24.12.0"
+pnpm = "10.26.2"
+
+[env]
+DATABASE_URL = "sqlite:////workspaces/annotator/backend/data/annotator.db"
+RUST_LOG = "excaliannote_backend=debug,tower_http=debug"
+
+[tasks.dev]
+description = "Run backend and frontend concurrently"
+depends = ["backend", "frontend"]
+
+[tasks.backend]
+description = "Run the backend dev server"
+run = "cd backend && cargo run"
+
+[tasks.frontend]
+description = "Run the frontend dev server"
+run = "cd frontend && pnpm dev"
+
+[tasks.build]
+description = "Build both backend and frontend"
+run = ["cd backend && cargo build", "cd frontend && pnpm build"]
+
+[tasks.test]
+description = "Run all tests"
+run = ["cd backend && cargo test", "cd frontend && pnpm test"]
+
+[tasks.lint]
+description = "Lint both backend and frontend"
+run = ["cd backend && cargo clippy -- -D warnings", "cd frontend && pnpm lint"]
+
+[tasks.fmt]
+description = "Format both backend and frontend"
+run = ["cd backend && cargo fmt", "cd frontend && pnpm exec prettier --write src"]
