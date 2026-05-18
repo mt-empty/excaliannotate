@@ -47,6 +47,9 @@ corepack enable pnpm
 # Verify pnpm version:
 pnpm -v
 
+# Download and install mise:
+curl https://mise.run | sh
+
 
 echo "[postCreate] Done."
 
