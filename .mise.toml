@@ -5,7 +5,7 @@ pnpm = "10.26.2"
 
 [env]
 DATABASE_URL = "sqlite:////workspaces/annotator/backend/data/annotator.db"
-RUST_LOG = "excaliannote_backend=debug,tower_http=debug"
+RUST_LOG = "excaliannotate_backend=debug,tower_http=debug"
 
 [tasks.dev]
 description = "Run backend and frontend concurrently"
