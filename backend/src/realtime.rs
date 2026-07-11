@@ -131,7 +131,7 @@ impl RoomState {
 
         let base_version = payload.get("baseVersion").and_then(Value::as_u64);
         if let Some(base) = base_version {
-            if base < consistency.version {
+            if base != consistency.version {
                 return json!({
                     "type": "system",
                     "event": "conflict",

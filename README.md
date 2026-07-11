@@ -2,6 +2,11 @@
 
 A web application for annotating blog posts and web pages with highlights, drawings, and notes.
 
+
+Reading todo
+https://plus.excalidraw.com/blog/one-year-of-excalidraw?utm_source=chatgpt.com
+
+
 ## Architecture
 
 See [docs/architecture.md](docs/architecture.md) for detailed technical decisions.

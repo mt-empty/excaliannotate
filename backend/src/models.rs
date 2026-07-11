@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+// Use value objects for URL and HTML snapshot to enforce validation and constraints
+
 /// Represents a session in the database
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Session {

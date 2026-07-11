@@ -50,6 +50,8 @@ pnpm -v
 # Download and install mise:
 curl https://mise.run | sh
 
+# download and install pi
+curl -fsSL https://pi.dev/install.sh | sh
 
 echo "[postCreate] Done."
 

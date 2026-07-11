@@ -8,8 +8,8 @@ mod singlefile;
 
 use axum::{
     body::Body,
-    extract::Query,
-    http::{Request, StatusCode},
+    extract::{Extension, Query},
+    http::{HeaderValue, Request, StatusCode},
     middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -17,6 +17,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
+use std::sync::Arc;
 use std::time::Instant;
 use tower_http::cors::{Any, CorsLayer};
 use tracing::{error, info};
@@ -57,8 +58,21 @@ struct TestSnapshotResponse {
     message: String,
 }
 
-async fn test_snapshot_handler(Query(params): Query<TestSnapshotParams>) -> impl IntoResponse {
-    let runner = SingleFileRunner::new();
+async fn test_snapshot_handler(
+    Extension(runner): Extension<Arc<SingleFileRunner>>,
+    Query(params): Query<TestSnapshotParams>,
+) -> impl IntoResponse {
+    if let Err(e) = crate::api::sessions::validate_url(&params.url) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(TestSnapshotResponse {
+                success: false,
+                html_length: 0,
+                message: format!("Invalid URL: {}", e),
+            }),
+        )
+            .into_response();
+    }
 
     match runner.capture_snapshot(&params.url).await {
         Ok(html) => {
@@ -72,6 +86,7 @@ async fn test_snapshot_handler(Query(params): Query<TestSnapshotParams>) -> impl
                     message: format!("Captured {} bytes", length),
                 }),
             )
+                .into_response()
         }
         Err(e) => {
             error!("Failed to capture snapshot: {}", e);
@@ -80,9 +95,10 @@ async fn test_snapshot_handler(Query(params): Query<TestSnapshotParams>) -> impl
                 Json(TestSnapshotResponse {
                     success: false,
                     html_length: 0,
-                    message: format!("Error: {}", e),
+                    message: "Snapshot capture failed".to_string(),
                 }),
             )
+                .into_response()
         }
     }
 }
@@ -118,6 +134,30 @@ async fn main() {
 
     let realtime_hub = std::sync::Arc::new(RealtimeHub::new());
 
+    let runner = Arc::new(SingleFileRunner::new(
+        config.singlefile_image.clone(),
+        config.singlefile_timeout_secs,
+        config.max_snapshot_size_mb,
+    ));
+
+    // Build CORS layer: use an explicit allowlist when configured, otherwise
+    // fall back to allow-any (development only).
+    let cors = if let Some(origins) = &config.cors_allowed_origins {
+        let allowed: Vec<HeaderValue> = origins
+            .iter()
+            .filter_map(|o| o.parse().ok())
+            .collect();
+        CorsLayer::new()
+            .allow_origin(allowed)
+            .allow_methods(Any)
+            .allow_headers(Any)
+    } else {
+        CorsLayer::new()
+            .allow_origin(Any)
+            .allow_methods(Any)
+            .allow_headers(Any)
+    };
+
     // Build router
     let app = Router::new()
         .route("/health", get(api::health::health_handler))
@@ -134,12 +174,8 @@ async fn main() {
         .route("/api/rooms/:id/ws", get(api::realtime::room_ws_handler))
         .layer(middleware::from_fn(timing_middleware))
         .layer(axum::Extension(realtime_hub))
-        .layer(
-            CorsLayer::new()
-                .allow_origin(Any)
-                .allow_methods(Any)
-                .allow_headers(Any),
-        )
+        .layer(axum::Extension(runner))
+        .layer(cors)
         .with_state(pool);
 
     let addr: SocketAddr = config.bind_address.parse().expect("Invalid BIND_ADDRESS");

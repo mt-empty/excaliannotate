@@ -1,6 +1,7 @@
 use std::process::Command;
 use std::time::Duration;
 use tracing::{debug, error, info};
+use tokio::time::timeout;
 
 #[derive(Debug)]
 #[allow(dead_code)]
@@ -31,20 +32,7 @@ pub struct SingleFileRunner {
 }
 
 impl SingleFileRunner {
-    pub fn new() -> Self {
-        let docker_image = std::env::var("SINGLEFILE_IMAGE")
-            .unwrap_or_else(|_| "capsulecode/singlefile:latest".to_string());
-
-        let timeout_secs = std::env::var("SINGLEFILE_TIMEOUT_SECS")
-            .ok()
-            .and_then(|s| s.parse().ok())
-            .unwrap_or(30);
-
-        let max_size_mb = std::env::var("MAX_SNAPSHOT_SIZE_MB")
-            .ok()
-            .and_then(|s| s.parse::<usize>().ok())
-            .unwrap_or(50);
-
+    pub fn new(docker_image: String, timeout_secs: u64, max_size_mb: usize) -> Self {
         Self {
             docker_image,
             timeout_secs,
@@ -57,11 +45,16 @@ impl SingleFileRunner {
 
         let docker_image = self.docker_image.clone();
         let url = url.to_string();
-        let _timeout = Duration::from_secs(self.timeout_secs);
+        let timeout_duration = Duration::from_secs(self.timeout_secs);
         let max_size = self.max_size_bytes;
 
-        // Run in blocking task since std::process::Command is blocking
-        let result = tokio::task::spawn_blocking(move || {
+        // Run in blocking task since std::process::Command is blocking.
+        // Wrap in a timeout to prevent a hanging Docker process from
+        // permanently consuming a blocking thread.
+        // Note: This approach is not ideal for high concurrency, but it is
+        // simple and effective for our use case. For a more robust solution,
+        // TODO: consider using an async Docker client library or a dedicated snapshot
+        let blocking_task = tokio::task::spawn_blocking(move || {
             debug!("Running docker command with image: {}", docker_image);
 
             let output = Command::new("docker")
@@ -89,16 +82,11 @@ impl SingleFileRunner {
 
             info!("Successfully captured snapshot: {} bytes", html.len());
             Ok(html)
-        })
-        .await
-        .map_err(|e| SingleFileError::CommandFailed(format!("Task panicked: {}", e)))?;
+        });
 
-        result
-    }
-}
-
-impl Default for SingleFileRunner {
-    fn default() -> Self {
-        Self::new()
+        timeout(timeout_duration, blocking_task)
+            .await
+            .map_err(|_| SingleFileError::Timeout)?
+            .map_err(|e| SingleFileError::CommandFailed(format!("Task panicked: {}", e)))?
     }
 }

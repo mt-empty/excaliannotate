@@ -1,10 +1,11 @@
 use axum::{
-    extract::{Path, State},
+    extract::{Extension, Path, State},
     http::StatusCode,
     response::IntoResponse,
     Json,
 };
 use sqlx::SqlitePool;
+use std::sync::Arc;
 use tracing::info;
 use uuid::Uuid;
 
@@ -16,11 +17,12 @@ use crate::models::{
 use crate::singlefile::SingleFileRunner;
 
 /// Validate URL for SSRF protection
-fn validate_url(url: &str) -> Result<(), AppError> {
+pub(crate) fn validate_url(url: &str) -> Result<(), AppError> {
     let parsed = url::Url::parse(url)
         .map_err(|e| AppError::InvalidUrl(format!("Invalid URL format: {}", e)))?;
 
     // Only allow HTTP and HTTPS
+    // TODO: in production, allow only HTTPS and consider additional checks (e.g. block certain domains)
     if parsed.scheme() != "http" && parsed.scheme() != "https" {
         return Err(AppError::InvalidUrl(
             "Only HTTP and HTTPS protocols are allowed".to_string(),
@@ -69,6 +71,7 @@ fn validate_url(url: &str) -> Result<(), AppError> {
 /// Creates a new session by capturing a snapshot of the provided URL
 pub async fn create_session_handler(
     State(pool): State<SqlitePool>,
+    Extension(runner): Extension<Arc<SingleFileRunner>>,
     Json(payload): Json<CreateSessionRequest>,
 ) -> Result<impl IntoResponse, AppError> {
     info!("Creating session for URL: {}", payload.url);
@@ -77,7 +80,6 @@ pub async fn create_session_handler(
     validate_url(&payload.url)?;
 
     // Capture snapshot using SingleFile
-    let runner = SingleFileRunner::new();
     let html_snapshot = runner.capture_snapshot(&payload.url).await?;
 
     info!("Captured snapshot: {} bytes", html_snapshot.len());
@@ -146,11 +148,8 @@ pub async fn save_annotations_handler(
 
     info!("Annotations saved for session: {}", session_id);
 
-    // Generate share URL (placeholder - would need actual domain in production)
-    let share_url = format!("/s/{}", session_id);
-
     Ok(Json(SaveAnnotationsResponse {
         ok: true,
-        share_url: Some(share_url),
+        share_url: None,
     }))
 }

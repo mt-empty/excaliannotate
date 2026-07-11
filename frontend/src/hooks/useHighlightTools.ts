@@ -67,7 +67,8 @@ export function useHighlightTools({ iframeDocRef, iframeWinRef, pushCommand }: U
       hl.add(range);
     }
 
-    iframeWin.getSelection()?.removeAllRanges();
+    const sel = iframeWin.getSelection();
+    if (sel) sel.removeAllRanges();
     pendingRangeRef.current = null;
     setHasPendingSelection(false);
 

@@ -4,8 +4,7 @@ use axum::{
     Json,
 };
 use serde_json::json;
-use std::fmt;
-
+use std::fmt;use tracing::error;
 #[derive(Debug)]
 pub enum AppError {
     Database(String),
@@ -32,11 +31,20 @@ impl std::error::Error for AppError {}
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         let (status, error_message) = match self {
-            AppError::Database(msg) => (StatusCode::INTERNAL_SERVER_ERROR, msg),
+            AppError::Database(msg) => {
+                error!("Database error: {}", msg);
+                (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error".to_string())
+            }
             AppError::InvalidUrl(msg) => (StatusCode::BAD_REQUEST, msg),
-            AppError::SnapshotCapture(msg) => (StatusCode::INTERNAL_SERVER_ERROR, msg),
+            AppError::SnapshotCapture(msg) => {
+                error!("Snapshot capture error: {}", msg);
+                (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error".to_string())
+            }
             AppError::NotFound(msg) => (StatusCode::NOT_FOUND, msg),
-            AppError::Internal(msg) => (StatusCode::INTERNAL_SERVER_ERROR, msg),
+            AppError::Internal(msg) => {
+                error!("Internal error: {}", msg);
+                (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error".to_string())
+            }
         };
 
         let body = Json(json!({

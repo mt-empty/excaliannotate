@@ -33,6 +33,9 @@ async fn handle_socket(room_id: String, socket: WebSocket, hub: Arc<RealtimeHub>
     let mut edits_rx = room.edits_tx.subscribe();
     let mut presence_rx = room.presence_tx.subscribe();
 
+    // Per-client channel so targeted messages (e.g. resync) bypass the broadcast.
+    let (personal_tx, mut personal_rx) = tokio::sync::mpsc::channel::<Value>(16);
+
     let hello = json!({
         "type": "system",
         "event": "connected",
@@ -87,6 +90,16 @@ async fn handle_socket(room_id: String, socket: WebSocket, hub: Arc<RealtimeHub>
                             break;
                         }
                     }
+                    msg = personal_rx.recv() => {
+                        match msg {
+                            Some(payload) => {
+                                if sender.send(Message::Text(payload.to_string())).await.is_err() {
+                                    break;
+                                }
+                            }
+                            None => break,
+                        }
+                    }
                 }
             }
         })
@@ -112,7 +125,7 @@ async fn handle_socket(room_id: String, socket: WebSocket, hub: Arc<RealtimeHub>
                     }
                     "resync-request" => {
                         let snapshot = room.snapshot().await;
-                        let _ = room.edits_tx.send(snapshot);
+                        let _ = personal_tx.send(snapshot).await;
                     }
                     _ => {
                         let _ = room.edits_tx.send(json!({

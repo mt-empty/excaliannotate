@@ -8,6 +8,9 @@ pub struct Config {
     pub singlefile_image: String,
     pub singlefile_timeout_secs: u64,
     pub max_snapshot_size_mb: usize,
+    /// Comma-separated list of allowed CORS origins (e.g. "https://example.com").
+    /// If unset, all origins are allowed (development fallback).
+    pub cors_allowed_origins: Option<Vec<String>>,
 }
 
 impl Config {
@@ -26,6 +29,9 @@ impl Config {
                 .ok()
                 .and_then(|s| s.parse().ok())
                 .unwrap_or(50),
+            cors_allowed_origins: env::var("CORS_ALLOWED_ORIGINS")
+                .ok()
+                .map(|s| s.split(',').map(|o| o.trim().to_string()).filter(|o| !o.is_empty()).collect()),
         })
     }
 }

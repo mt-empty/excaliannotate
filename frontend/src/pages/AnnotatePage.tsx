@@ -145,11 +145,14 @@ export default function AnnotatePage() {
     lastRealtimeSnapshotRef.current = session.annotations;
   }, [session]);
 
+  const restoreHighlightsRef = useRef(highlight.restoreHighlights);
+  useEffect(() => { restoreHighlightsRef.current = highlight.restoreHighlights; }, [highlight.restoreHighlights]);
+
   const applyAuthoritativeAnnotations = useCallback((annotations: Annotation[]) => {
     const highlights = annotations.filter((a): a is Extract<Annotation, { type: 'highlight' }> => a.type === 'highlight');
     const drawing = annotations.find((a): a is DrawingAnnotation => a.type === 'drawing');
 
-    highlight.restoreHighlights(highlights);
+    restoreHighlightsRef.current(highlights);
 
     const layer = konvaLayerRef.current;
     if (!layer) return;
@@ -181,14 +184,16 @@ export default function AnnotatePage() {
     setDrawingShapeCount(
       layer.getChildren().filter((n) => !(n instanceof Konva.Transformer)).length,
     );
-  }, [highlight, konvaLayerRef, setDrawingShapeCount]);
+  }, [konvaLayerRef, setDrawingShapeCount]);
 
   // ── Session load ───────────────────────────────────────────────────────────
 
   useEffect(() => {
     if (!sessionId) { navigate('/'); return; }
 
-    apiClient.getSession(sessionId)
+    const controller = new AbortController();
+
+    apiClient.getSession(sessionId, controller.signal)
       .then((data) => {
         const key = draftStorageKey(sessionId);
         const draft = parseDraft(localStorage.getItem(key));
@@ -203,8 +208,13 @@ export default function AnnotatePage() {
 
         setSession(data);
       })
-      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load session'))
+      .catch((err) => {
+        if (err instanceof Error && err.name === 'AbortError') return;
+        setError(err instanceof Error ? err.message : 'Failed to load session');
+      })
       .finally(() => setLoading(false));
+
+    return () => controller.abort();
   }, [sessionId, navigate]);
 
   // ── Realtime room transport ───────────────────────────────────────────────
