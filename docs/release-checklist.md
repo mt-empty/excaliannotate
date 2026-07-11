@@ -12,7 +12,6 @@
   - [ ] `pnpm build`
   - [ ] `pnpm lint`
   - [ ] `pnpm test --run`
-- [ ] Validate realtime websocket endpoint manually (`/api/rooms/:id/ws`).
 - [ ] Validate local draft recovery flow manually (keep-local / keep-server / discard).
 
 ## Deployment Verification
@@ -21,8 +20,6 @@
 - [ ] Health endpoint returns OK (`GET /health`).
 - [ ] Create session from URL succeeds.
 - [ ] Save and reload annotations succeeds.
-- [ ] Realtime presence indicator updates with two concurrent clients.
-- [ ] Simulated reconnect resyncs without page refresh.
 
 ## Post-Deploy Smoke Test
 

@@ -88,19 +88,10 @@ vi.mock('../hooks/useDrawingTools', () => ({
 import { apiClient } from '../services/api';
 import AnnotatePage from '../pages/AnnotatePage';
 
-class FakeWebSocket {
-  static OPEN = 1;
-  readyState = 1;
-  addEventListener() {}
-  send() {}
-  close() {}
-}
-
 describe('Annotate workflow e2e', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockNavigate.mockReset();
-    vi.stubGlobal('WebSocket', FakeWebSocket as unknown as typeof WebSocket);
     vi.mocked(apiClient.getSession).mockResolvedValue({
       session_id: 'sess-1',
       original_url: 'https://example.com',

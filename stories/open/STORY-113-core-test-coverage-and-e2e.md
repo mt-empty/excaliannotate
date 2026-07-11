@@ -19,7 +19,6 @@ Lock core UX quality with unit tests for interaction primitives and a full happy
 
 ## Out of Scope
 - Exhaustive visual regression snapshots for all tool combinations
-- Load-testing at collaboration scale
 
 ## Notes
 - Align this story with quality-gate agent expectations and scripts

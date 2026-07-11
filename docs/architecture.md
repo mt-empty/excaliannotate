@@ -42,15 +42,6 @@ Backend uses environment variables:
 - `POST /api/sessions/from-url` - Create session from URL
 - `GET /api/sessions/:id` - Retrieve session with snapshot and annotations
 - `POST /api/sessions/:id/annotations` - Save annotations
-- `GET /api/rooms/:id/ws` - Realtime room websocket (edits + presence)
-
-## Realtime Consistency Policy
-
-- **Server authoritative + optimistic UI**: clients apply local changes immediately, but websocket edit ops include `baseVersion` and the server validates them against the room version.
-- **Conflict handling**: stale `baseVersion` operations are rejected with a `system/conflict` message containing authoritative annotations and the latest server version.
-- **Reconnect/resync**: clients send `resync-request` after reconnect, server responds with `resync` payload (`version` + full annotations) without requiring a page reload.
-- **Duplicate/out-of-order safety**: server tracks recent `opId` values and ignores duplicates; stale operations are rejected before mutation.
-- **Presence is lossy by design**: presence snapshots are sent via watch channel so slow clients only receive latest state and never backlog cursor updates.
 
 ## Database Schema
 

@@ -6,8 +6,8 @@
 - **STORY-103** Basic shape selection + delete: implemented
 - **STORY-104** Command-based undo/redo semantics: implemented
 - **STORY-109** Local draft autosave + recovery flow: implemented
-- **STORY-111** Realtime room baseline (reliable edits + lossy presence): implemented
-- **STORY-112** Reconnect/resync + conflict policy: implemented
+- **STORY-111** Realtime room baseline (reliable edits + lossy presence): removed 2026-07-11 (superseded — see STORY-120)
+- **STORY-112** Reconnect/resync + conflict policy: removed 2026-07-11 (superseded — see STORY-120)
 - **STORY-113** Hook/component/E2E coverage expansion: implemented
 - **STORY-114** Release readiness docs + performance budgets: implemented
 

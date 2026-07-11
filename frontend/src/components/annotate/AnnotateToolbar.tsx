@@ -49,9 +49,6 @@ interface AnnotateToolbarProps {
   session: GetSessionResponse;
   // Navigation
   onNavigateHome: () => void;
-  // Collaboration
-  participantCount: number;
-  collabStatus: 'connecting' | 'connected' | 'resynced' | 'error';
 }
 
 export function AnnotateToolbar({
@@ -62,7 +59,6 @@ export function AnnotateToolbar({
   onViewTop, onViewMiddle, onViewBottom, onViewReset,
   showHelp, setShowHelp,
   session, onNavigateHome,
-  participantCount, collabStatus,
 }: AnnotateToolbarProps) {
   const isDrawMode = mode === 'pen' || mode === 'rect' || mode === 'arrow';
 
@@ -106,35 +102,6 @@ export function AnnotateToolbar({
             {/* Captured date */}
             <div className="text-xs text-[#7A7A7A]" title={new Date(session.created_at).toLocaleString()}>
               {new Date(session.created_at).toLocaleDateString()}
-            </div>
-
-            {/* Participant count */}
-            <div className="flex items-center gap-1 text-sm text-[#6B6B6B]" title="Room presence">
-              <span className="text-lg">👥</span>
-              <span className="font-medium">{participantCount}</span>
-            </div>
-
-            {/* Collaboration status */}
-            <div
-              className={`flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full ${
-                collabStatus === 'connected'
-                  ? 'bg-green-50 text-green-700'
-                  : collabStatus === 'resynced'
-                    ? 'bg-[#E8F3FF] text-[#4A7BA7]'
-                  : collabStatus === 'connecting'
-                    ? 'bg-[#F5F3F0] text-[#6B6B6B]'
-                    : 'bg-[#FFE5D0] text-[#A84A4A]'
-              }`}
-              title="Realtime collaboration status">
-              <span className={`w-2 h-2 rounded-full ${
-                collabStatus === 'connected' ? 'bg-green-600' :
-                collabStatus === 'resynced' ? 'bg-[#4A7BA7]' :
-                collabStatus === 'connecting' ? 'bg-[#7A7A7A]' :
-                'bg-[#A84A4A]'
-              }`}></span>
-              {collabStatus === 'connecting' ? 'Connecting…' :
-               collabStatus === 'connected' ? 'Connected' :
-               collabStatus === 'resynced' ? 'Resynced' : 'Offline'}
             </div>
 
             {/* Local draft status */}

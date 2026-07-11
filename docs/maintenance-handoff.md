@@ -2,8 +2,8 @@
 
 ## System Responsibilities
 
-- Backend (`backend/`): session CRUD, snapshot ingest, annotation persistence, realtime room transport.
-- Frontend (`frontend/`): iframe annotation UX, tool state machine, autosave recovery, realtime presence/status UI.
+- Backend (`backend/`): session CRUD, snapshot ingest, annotation persistence.
+- Frontend (`frontend/`): iframe annotation UX, tool state machine, autosave recovery.
 - Docs (`docs/`): architecture, roadmap, release checklist, performance budgets.
 
 ## Operational Runbook
@@ -18,13 +18,10 @@
 ## High-Risk Areas
 
 - Iframe overlay pointer-events coordination between read/highlight/select/draw modes.
-- Realtime conflict events (`system/conflict`) and resync payload application.
 - Local draft overwrite conditions when server and local diverge.
 
 ## Debugging Entry Points
 
-- Backend realtime handler: `backend/src/api/realtime.rs`
-- Backend room consistency logic: `backend/src/realtime.rs`
 - Frontend orchestration: `frontend/src/pages/AnnotatePage.tsx`
 - Drawing/select/erase behavior: `frontend/src/hooks/useDrawingTools.ts`
 - Highlight behavior: `frontend/src/hooks/useHighlightTools.ts`
@@ -39,6 +36,5 @@
 
 ## Ownership Notes
 
-- Conflict policy is server-authoritative with optimistic UI.
-- Presence stream is intentionally lossy and throttled.
-- Command history model powers undo/redo and should remain command-based for collaboration readiness.
+- Command history model powers undo/redo and should remain command-based.
+- No realtime/collaboration transport is in scope; see `stories/open/STORY-120-multi-device-conflict-detection.md` for the parked multi-device conflict-detection scenario.

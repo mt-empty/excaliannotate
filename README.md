@@ -66,8 +66,6 @@ pnpm run dev
 - **Tool modes**: `read`, `select`, `highlight`, `pen`, `rect`, `arrow`, `erase`
 - **History model**: command-based undo/redo (`Ctrl+Z`, `Ctrl+Shift+Z`) across highlight and drawing actions
 - **Local-first safety**: autosaved local drafts with recovery options (keep-local, keep-server, discard)
-- **Realtime baseline**: websocket room transport with reliable edit ops and lossy presence updates
-- **Conflict strategy**: server-authoritative versioning with optimistic UI and reconnect resync
 
 See docs for details:
 - [Architecture](docs/architecture.md)

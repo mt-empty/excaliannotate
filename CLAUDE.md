@@ -56,8 +56,6 @@ Axum + SQLite via sqlx. Modules:
 
 - `main.rs` — router setup, CORS, middleware wiring
 - `api/sessions.rs` — session CRUD + SSRF-guarded URL validation
-- `api/realtime.rs` — WebSocket handler that bridges clients to `RealtimeHub`
-- `realtime.rs` — `RealtimeHub` / `RoomState`: broadcast channel for edits (reliable), watch channel for presence (lossy by design); server-authoritative versioning with `opId` deduplication
 - `singlefile.rs` — spawns `capsulecode/singlefile` Docker container to capture HTML snapshots
 - `models.rs` — shared Rust types
 - `error.rs` — unified `AppError` → HTTP response mapping
@@ -72,15 +70,9 @@ React + TypeScript + Konva + Tailwind. Pages: `HomePage`, `AnnotatePage`. The an
 - `useHighlightTools` — captures text selections from the iframe's `contentDocument`, stores them as W3C-style `TextQuoteSelector` objects, and applies them via the CSS Custom Highlight API (`CSS.highlights`)
 - `useDrawingTools` — manages Konva stage/layer for pen, rect, arrow, select, and erase tools
 
-`AnnotatePage` owns the undo/redo stack (command objects with `undo`/`redo` callbacks), realtime WebSocket lifecycle, local draft autosave (`localStorage`), and draft recovery UI.
+`AnnotatePage` owns the undo/redo stack (command objects with `undo`/`redo` callbacks), local draft autosave (`localStorage`), and draft recovery UI.
 
 **Type safety**: API schemas are defined in `services/schemas.ts` using Zod. All TypeScript types are derived from those schemas — never define types manually for API shapes.
-
-### Realtime Protocol
-
-WebSocket at `/api/rooms/:id/ws`. Message types:
-- Client → server: `edit` (with `op`, `annotationId`, `annotation`, `opId`, `baseVersion`), `resync-request`, `presence`
-- Server → client: `edit` (version ack), `resync` (full state + version), `system/conflict` (authoritative annotations on stale `baseVersion`), `presence` (participant list)
 
 ### Annotation Data Model
 

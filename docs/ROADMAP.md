@@ -2,7 +2,7 @@
 
 ## Vision
 
-A lightweight, reliable web annotation tool: stable tool states, safe undo/redo, local autosave, and optional real-time collaboration.
+A lightweight, reliable, single-user web annotation tool: stable tool states, safe undo/redo, and local autosave.
 
 ## Product Principles (non-negotiable)
 
@@ -41,14 +41,13 @@ Exit criteria:
 
 ---
 
-## Phase C: Collaboration (optional)
+## Phase C: Collaboration — removed (2026-07-11)
 
-- [ ] STORY-111 - Realtime room baseline (reliable edits + lossy presence)
-- [ ] STORY-112 - Reconnect, resync, and conflict strategy
-
-Exit criteria:
-- Annotation edits are durable and converge correctly
-- Presence updates do not saturate the network under poor connections
+Realtime WebSocket collaboration (STORY-111, STORY-112) was built and then
+stripped back out to keep the app single-user-simple. The multi-device
+edit-conflict scenario that motivated it is parked in
+[STORY-120](../stories/open/STORY-120-multi-device-conflict-detection.md)
+for future consideration without reintroducing a realtime transport.
 
 ---
 
@@ -91,6 +90,7 @@ Exit criteria:
 
 - Full inspector / left sidebar panels
 - Layered renderer rewrites or spatial index structures (Konva handles these)
+- Realtime/collaborative editing transport (removed — see Phase C note above and STORY-120)
 - Operation schema / CRDT architecture ahead of actual collaboration need
 - Full CRDT/offline merge complexity
 

@@ -42,8 +42,6 @@ const baseProps = {
     created_at: new Date().toISOString(),
   },
   onNavigateHome: vi.fn(),
-  participantCount: 1,
-  collabStatus: 'connected' as const,
 };
 
 describe('AnnotateToolbar interactions', () => {
