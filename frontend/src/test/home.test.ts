@@ -3,6 +3,7 @@ import { renderHome } from '../pages/home';
 import { apiClient } from '../services/api';
 
 let outlet: HTMLElement;
+let cleanup: () => void;
 const navigate = vi.fn();
 
 const submit = (value: string) => {
@@ -13,7 +14,7 @@ const tick = () => new Promise((r) => setTimeout(r));
 
 beforeEach(() => {
   outlet = document.createElement('div');
-  renderHome(outlet, navigate);
+  cleanup = renderHome(outlet, navigate);
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -48,6 +49,19 @@ describe('home page', () => {
     await tick();
     expect(outlet.querySelector('.error')!.textContent).toBe('boom');
     expect(outlet.querySelector<HTMLButtonElement>('button.primary')!.disabled).toBe(false);
+  });
+
+  it('does not pull the user back when a capture finishes after leaving', async () => {
+    let finish!: (session: { session_id: string }) => void;
+    const spy = vi
+      .spyOn(apiClient, 'createSession')
+      .mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    submit('https://example.com');
+    cleanup();
+    expect(spy.mock.calls[0][1]!.aborted).toBe(true);
+    finish({ session_id: 's1' });
+    await tick();
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('fills the input from an example button', () => {

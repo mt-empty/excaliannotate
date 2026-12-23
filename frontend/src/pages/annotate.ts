@@ -18,6 +18,9 @@ const TOOLS: [tool: Tool, label: string][] = [
   ['erase', 'Erase'],
 ];
 
+/** How long to wait for a third click after a double-click. */
+const MULTI_CLICK_MS = 500;
+
 const LOADING_MESSAGES = ['Restoring your page...', 'Just a moment...'];
 
 function iconButton(name: IconName, label: string, cls = 'tool') {
@@ -53,6 +56,9 @@ export function renderAnnotate(outlet: HTMLElement, sessionId: string): () => vo
   let saving = false;
   /** The annotation layers, once the snapshot is ready to be annotated. */
   let layers: { doc: Document; highlights: Highlights; drawing: Drawing } | undefined;
+
+  /** Set while a double-clicked word waits to see if a third click follows. */
+  let pendingHighlight: ReturnType<typeof setTimeout> | undefined;
 
   const history = new History(() => {
     setNotice(''); // whatever it said was about an earlier state
@@ -142,6 +148,37 @@ export function renderAnnotate(outlet: HTMLElement, sessionId: string): () => vo
     if (tool === 'highlight') layers.highlights.commitSelection();
   }
 
+  function commitHighlight() {
+    clearTimeout(pendingHighlight);
+    pendingHighlight = undefined;
+    if (tool === 'highlight' && !signal.aborted) layers?.highlights.commitSelection();
+  }
+
+  function finishPendingHighlight() {
+    if (pendingHighlight !== undefined) commitHighlight();
+  }
+  window.addEventListener('pointerdown', finishPendingHighlight, { capture: true, signal });
+
+  function highlightOnRelease(doc: Document) {
+    const commitAfter = (ms: number) => {
+      clearTimeout(pendingHighlight);
+      pendingHighlight = setTimeout(commitHighlight, ms);
+    };
+    doc.addEventListener('mousedown', (e) => {
+      // A third click grows the word into its paragraph; anything else is a new selection
+      if (e.detail === 3) {
+        clearTimeout(pendingHighlight);
+        pendingHighlight = undefined;
+      } else finishPendingHighlight();
+    });
+    doc.addEventListener('mouseup', (e) => {
+      if (e.button === 0 && e.detail <= 3) commitAfter(e.detail === 2 ? MULTI_CLICK_MS : 0);
+    });
+    doc.addEventListener('pointerup', (e) => {
+      if (e.pointerType !== 'mouse') commitAfter(0);
+    });
+  }
+
   async function saveAnnotations() {
     if (!layers || saving || !history.isDirty) return;
     const annotations = [...layers.highlights.toAnnotations(), ...layers.drawing.toAnnotations()];
@@ -164,6 +201,7 @@ export function renderAnnotate(outlet: HTMLElement, sessionId: string): () => vo
 
   // Listens on both documents, since key presses inside the snapshot stay there
   function onKeyDown(e: KeyboardEvent) {
+    finishPendingHighlight();
     if (e.key === 'Escape') {
       if (layers?.drawing.cancel()) e.preventDefault();
       return;
@@ -185,6 +223,7 @@ export function renderAnnotate(outlet: HTMLElement, sessionId: string): () => vo
   window.addEventListener(
     'beforeunload',
     (e) => {
+      finishPendingHighlight();
       if (history.isDirty) e.preventDefault();
     },
     { signal },
@@ -229,12 +268,7 @@ export function renderAnnotate(outlet: HTMLElement, sessionId: string): () => vo
     layers = { doc, highlights, drawing };
 
     doc.addEventListener('keydown', onKeyDown);
-    // Wait a tick: a click that clears the selection does so after pointerup
-    doc.addEventListener('pointerup', () =>
-      setTimeout(() => {
-        if (tool === 'highlight' && !signal.aborted) highlights.commitSelection();
-      }),
-    );
+    highlightOnRelease(doc);
 
     const missing = highlights.load(session.annotations.filter((a) => a.type === 'highlight'));
     const unreadable = drawing.load(session.annotations.filter((a) => a.type === 'drawing'));

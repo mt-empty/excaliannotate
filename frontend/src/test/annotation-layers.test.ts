@@ -29,6 +29,7 @@ beforeEach(() => {
   document.body.replaceChildren(frame);
   win = frame.contentWindow as FrameWindow;
   win.document.body.innerHTML = '<p>The quick brown fox</p>';
+  win.document.elementFromPoint = () => null;
   Object.assign(win, { Highlight: class extends Set { constructor(...r: Range[]) { super(r); } } });
   Object.assign(win, { CSS: { highlights: new Map() } });
   history = new History();
@@ -138,7 +139,7 @@ describe('Drawing', () => {
   it('stores document coordinates when the page is scrolled', () => {
     const drawing = create();
     Object.assign(win, { scrollX: 0, scrollY: 500 });
-    win.dispatchEvent(new Event('scroll'));
+    win.document.dispatchEvent(new Event('scroll'));
     drawing.setTool('rect');
     drag([10, 20], [50, 60]);
     const [annotation] = drawing.toAnnotations();
@@ -200,6 +201,67 @@ describe('Drawing', () => {
     const drawing = create();
     expect(drawing.load([{ type: 'drawing', canvas }])).toBe(0);
     expect(shapes(drawing.toAnnotations()).map((s) => s.className)).toEqual(['Line']);
+  });
+
+  describe('on a page that scrolls inside a panel', () => {
+    let panel: HTMLElement;
+    beforeEach(() => {
+      win.document.body.innerHTML = '<main style="overflow-y: auto"><p>text</p></main>';
+      panel = win.document.querySelector('main')!;
+      const size = (el: Element, name: string, value: number) =>
+        Object.defineProperty(el, name, { value, configurable: true });
+      size(panel, 'scrollHeight', 5000);
+      size(panel, 'clientHeight', 600);
+      panel.getBoundingClientRect = () => ({ left: 100, top: 50 }) as DOMRect;
+      win.document.elementFromPoint = (x) => (x >= 100 ? panel.firstElementChild : null);
+    });
+    const topLevel = (a: DrawingAnnotation[]) => JSON.parse(a[0].canvas).children[0].children;
+
+    it('ties shapes to the panel, and leaves others on the page', () => {
+      const drawing = create();
+      panel.scrollTop = 1000;
+      drawing.setTool('rect');
+      drag([10, 60], [40, 90]);
+      drag([110, 60], [140, 90]);
+      const [outside, group] = topLevel(drawing.toAnnotations());
+      expect(outside.attrs).toMatchObject({ x: 10, y: 60 });
+      expect(group.attrs).toEqual({ panel: 'body > main' });
+      expect(group.children[0].attrs).toMatchObject({ x: 10, y: 1010 });
+
+      history.undo();
+      expect(topLevel(drawing.toAnnotations())).toHaveLength(1);
+      history.redo();
+      expect(topLevel(drawing.toAnnotations())[1].children).toHaveLength(1);
+    });
+
+    it('moves them as the panel scrolls, also after a reload', () => {
+      const first = create();
+      first.setTool('rect');
+      drag([110, 60], [140, 90]);
+      const saved = first.toAnnotations();
+      first.destroy();
+
+      const drawing = create();
+      expect(drawing.load(saved)).toBe(0);
+      const shape = Konva.stages.at(-1)!.findOne('Rect')!;
+      expect(shape.getAbsolutePosition()).toEqual({ x: 110, y: 60 });
+      panel.scrollTop = 40;
+      panel.dispatchEvent(new Event('scroll')); // doesn't bubble
+      expect(shape.getAbsolutePosition()).toEqual({ x: 110, y: 20 });
+      expect(drawing.toAnnotations()).toEqual(saved);
+    });
+
+    it('keeps shapes whose panel is missing', () => {
+      const first = create();
+      first.setTool('rect');
+      drag([110, 60], [140, 90]);
+      const saved = first.toAnnotations();
+      first.destroy();
+      panel.remove();
+      const drawing = create();
+      drawing.load(saved);
+      expect(drawing.toAnnotations()).toEqual(saved);
+    });
   });
 
   it('keeps a drawing it cannot read', () => {

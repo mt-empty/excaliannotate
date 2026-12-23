@@ -1,6 +1,7 @@
 import Konva from 'konva';
 import type { DrawingAnnotation } from '../services/schemas';
 import { compose, type Command, type History } from './history';
+import { blockSelector } from './text-quote';
 
 export type CanvasTool = 'pen' | 'rect' | 'arrow' | 'erase';
 
@@ -30,6 +31,8 @@ interface Gesture {
   cancel: () => void;
 }
 
+type ShapeParent = Konva.Layer | Konva.Group;
+
 interface SerializedNode {
   className?: string;
   attrs?: Record<string, unknown>;
@@ -44,7 +47,10 @@ interface SerializedNode {
  *
  * It covers only the visible part of the page and shifts its layer as the page
  * scrolls, because a canvas as tall as a long page exceeds browser limits.
- * Shapes always use the snapshot's document coordinates.
+ * Shapes use the snapshot's document coordinates.
+ *
+ * Some pages scroll inside a panel instead. Shapes drawn on a large panel go in
+ * a group that follows it, and use coordinates within the panel's content.
  */
 export class Drawing {
   strokeColor: string = STROKE_COLORS.red;
@@ -59,6 +65,7 @@ export class Drawing {
   private host: HTMLDivElement;
   private stage: Konva.Stage;
   private layer = new Konva.Layer();
+  private panels = new Map<Element, Konva.Group>();
   private listeners = new AbortController();
   private resizeObserver: ResizeObserver;
 
@@ -85,13 +92,13 @@ export class Drawing {
     this.host.addEventListener('pointerup', (e) => this.onUp(e), { signal });
     this.host.addEventListener('pointercancel', () => this.cancel(), { signal });
     this.host.addEventListener('wheel', (e) => this.onWheel(e), { signal });
-    this.win.addEventListener('scroll', this.followScroll);
+    // Capturing, since scrolling a panel doesn't bubble
+    this.win.document.addEventListener('scroll', this.followScroll, true);
     this.resizeObserver = new ResizeObserver(() => this.fitToViewport());
     this.resizeObserver.observe(frame);
     // Also when the page grows, as a scrollbar may appear
     this.resizeObserver.observe(this.win.document.documentElement);
     this.fitToViewport();
-    this.followScroll();
   }
 
   /** Choose what dragging does; `null` lets the page receive the pointer instead. */
@@ -106,8 +113,9 @@ export class Drawing {
   load(annotations: DrawingAnnotation[]): number {
     for (const annotation of annotations) {
       try {
-        const shapes = readShapes(annotation.canvas);
-        if (shapes.length) this.layer.add(...shapes);
+        for (const { panel, shapes } of readShapes(annotation.canvas)) {
+          this.savedParent(panel).add(...shapes);
+        }
       } catch (e) {
         console.warn('Could not read a saved drawing', e);
         this.unreadable.push(annotation);
@@ -119,8 +127,14 @@ export class Drawing {
 
   toAnnotations(): DrawingAnnotation[] {
     this.cancel(); // a half-drawn shape isn't part of the drawing yet
-    if (!this.layer.hasChildren()) return this.unreadable;
     const layer: SerializedNode = this.layer.toObject();
+    // Keep what a panel is, not where it happens to be scrolled to
+    const children = (layer.children ?? []).flatMap((node) => {
+      const panel = node.attrs?.panel;
+      if (!panel) return [node];
+      return node.children?.length ? [{ ...node, attrs: { panel } }] : [];
+    });
+    if (!children.length) return this.unreadable;
     const canvas = JSON.stringify({
       className: 'Stage',
       attrs: {
@@ -128,7 +142,7 @@ export class Drawing {
         height: this.win.document.documentElement.scrollHeight,
       },
       // Drop the layer's attrs: its offset is just the current scroll position
-      children: [{ ...layer, attrs: {} }],
+      children: [{ ...layer, attrs: {}, children }],
     });
     return [...this.unreadable, { type: 'drawing', canvas }];
   }
@@ -149,7 +163,7 @@ export class Drawing {
   destroy() {
     this.gesture = null;
     this.listeners.abort();
-    this.win.removeEventListener('scroll', this.followScroll);
+    this.win.document.removeEventListener('scroll', this.followScroll, true);
     this.resizeObserver.disconnect();
     this.stage.destroy();
     this.host.remove();
@@ -159,7 +173,8 @@ export class Drawing {
     if (!this.tool || this.gesture || e.button !== 0) return;
     e.preventDefault();
     this.host.setPointerCapture(e.pointerId);
-    const at = this.toDocument(e);
+    this.followScroll(); // the page may have shifted without scrolling
+    const at = this.toViewport(e);
     this.gesture =
       this.tool === 'erase'
         ? this.startErasing(e.pointerId, at)
@@ -169,7 +184,7 @@ export class Drawing {
 
   private onMove(e: PointerEvent) {
     if (this.gesture?.pointerId !== e.pointerId) return;
-    this.gesture.move(this.toDocument(e));
+    this.gesture.move(this.toViewport(e));
     this.layer.batchDraw();
   }
 
@@ -183,11 +198,16 @@ export class Drawing {
   }
 
   private startShape(pointerId: number, tool: Exclude<CanvasTool, 'erase'>, from: Point): Gesture {
-    const { shape, move, isWorthKeeping } = createShape(tool, from, this.strokeColor);
-    this.layer.add(shape);
+    const parent = this.parentAt(from);
+    const toParent = (p: Point): Point => {
+      const origin = parent.getAbsolutePosition();
+      return { x: p.x - origin.x, y: p.y - origin.y };
+    };
+    const { shape, move, isWorthKeeping } = createShape(tool, toParent(from), this.strokeColor);
+    parent.add(shape);
     return {
       pointerId,
-      move,
+      move: (to) => move(toParent(to)),
       finish: () => {
         if (!isWorthKeeping()) {
           shape.destroy();
@@ -196,7 +216,7 @@ export class Drawing {
         shape.opacity(1);
         return {
           undo: () => this.removeShape(shape),
-          redo: () => this.insertShape(shape, this.layer.getChildren().length),
+          redo: () => this.insertShape(shape, parent, parent.getChildren().length),
         };
       },
       cancel: () => shape.destroy(),
@@ -207,20 +227,19 @@ export class Drawing {
     const erased: Command[] = [];
     let last = from;
     const eraseAt = (p: Point) => {
-      const x = p.x - this.win.scrollX;
-      const y = p.y - this.win.scrollY;
-      const shape = this.stage.getIntersection({ x, y });
+      const shape = this.stage.getIntersection(p);
       if (shape) {
         const index = shape.zIndex();
+        const parent = shape.getParent() as ShapeParent;
         this.removeShape(shape);
         // Redraw now: the next hit test reads the canvas
         this.layer.draw();
         erased.push({
-          undo: () => this.insertShape(shape, index),
+          undo: () => this.insertShape(shape, parent, index),
           redo: () => this.removeShape(shape),
         });
       }
-      const highlight = this.eraseHighlightAt(x, y);
+      const highlight = this.eraseHighlightAt(p.x, p.y);
       if (highlight) erased.push(highlight);
     };
     eraseAt(from);
@@ -241,8 +260,8 @@ export class Drawing {
     };
   }
 
-  private insertShape(shape: Konva.Shape, index: number) {
-    this.layer.add(shape);
+  private insertShape(shape: Konva.Shape, parent: ShapeParent, index: number) {
+    parent.add(shape);
     shape.zIndex(index);
     this.layer.batchDraw();
   }
@@ -252,9 +271,60 @@ export class Drawing {
     this.layer.batchDraw();
   }
 
-  private toDocument(e: PointerEvent): Point {
+  /** Where the pointer is within the visible part of the snapshot. */
+  private toViewport(e: MouseEvent): Point {
     const { left, top } = this.host.getBoundingClientRect();
-    return { x: e.clientX - left + this.win.scrollX, y: e.clientY - top + this.win.scrollY };
+    return { x: e.clientX - left, y: e.clientY - top };
+  }
+
+  /** Elements under a point that scroll separately from the page, innermost first. */
+  private scrollersAt({ x, y }: Point): Element[] {
+    const doc = this.win.document;
+    const found: Element[] = [];
+    for (let el = doc.elementFromPoint(x, y); el; el = el.parentElement) {
+      if (this.scrolls(el, 'Y') || this.scrolls(el, 'X')) found.push(el);
+    }
+    return found;
+  }
+
+  private scrolls(el: Element, axis: 'X' | 'Y'): boolean {
+    const { documentElement, body, scrollingElement } = this.win.document;
+    if (el === documentElement || el === scrollingElement) return false;
+    // <body> lends its overflow to the page unless <html> sets its own
+    const html = this.win.getComputedStyle(documentElement);
+    if (el === body && html.overflowX === 'visible' && html.overflowY === 'visible') return false;
+    const overflow = this.win.getComputedStyle(el)[`overflow${axis}`];
+    if (overflow !== 'auto' && overflow !== 'scroll') return false;
+    return axis === 'Y' ? el.scrollHeight > el.clientHeight : el.scrollWidth > el.clientWidth;
+  }
+
+  /** What a shape started at this point should move with. */
+  private parentAt(p: Point): ShapeParent {
+    // Not small ones such as code samples: a shape around them belongs to the page
+    const panel = this.scrollersAt(p).find(
+      (el) => this.scrolls(el, 'Y') && el.clientHeight >= this.host.clientHeight / 2,
+    );
+    return panel ? this.panelGroup(panel) : this.layer;
+  }
+
+  private savedParent(selector: string | null): ShapeParent {
+    if (!selector) return this.layer;
+    const panel = this.win.document.querySelector(selector);
+    if (panel) return this.panelGroup(panel);
+    const group = new Konva.Group({ panel: selector });
+    this.layer.add(group);
+    return group;
+  }
+
+  private panelGroup(panel: Element): Konva.Group {
+    let group = this.panels.get(panel);
+    if (!group) {
+      group = new Konva.Group({ panel: blockSelector(panel) });
+      this.layer.add(group);
+      this.panels.set(panel, group);
+      this.followScroll();
+    }
+    return group;
   }
 
   /** The canvas receives the wheel while a tool is active, so pass it on to the page. */
@@ -265,11 +335,27 @@ export class Drawing {
       e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
       : e.deltaMode === WheelEvent.DOM_DELTA_PAGE ? this.host.clientHeight
       : 1;
-    this.win.scrollBy({ left: e.deltaX * unit, top: e.deltaY * unit, behavior: 'instant' });
+    const by: ScrollToOptions = { left: e.deltaX * unit, top: e.deltaY * unit, behavior: 'instant' };
+    for (const el of this.scrollersAt(this.toViewport(e))) {
+      const { scrollLeft, scrollTop } = el;
+      el.scrollBy(by);
+      if (el.scrollLeft !== scrollLeft || el.scrollTop !== scrollTop) return;
+    }
+    this.win.scrollBy(by);
   }
 
   private followScroll = () => {
-    this.layer.position({ x: -this.win.scrollX, y: -this.win.scrollY });
+    const { scrollX, scrollY } = this.win;
+    this.layer.position({ x: -scrollX, y: -scrollY });
+    for (const [panel, group] of this.panels) {
+      const { left, top } = panel.getBoundingClientRect();
+      group.position({
+        x: left + panel.clientLeft - panel.scrollLeft + scrollX,
+        y: top + panel.clientTop - panel.scrollTop + scrollY,
+      });
+      // Hide what has scrolled out of the panel, but let shapes reach past its sides
+      group.clip({ x: -1e5, width: 2e5, y: panel.scrollTop, height: panel.clientHeight });
+    }
     this.layer.batchDraw();
   };
 
@@ -283,6 +369,7 @@ export class Drawing {
     host.style.width = `${width}px`;
     host.style.height = `${height}px`;
     this.stage.size({ width, height });
+    this.followScroll();
   }
 }
 
@@ -338,13 +425,24 @@ function createShape(tool: Exclude<CanvasTool, 'erase'>, from: Point, stroke: st
   return { shape, move, isWorthKeeping };
 }
 
+interface SavedShapes {
+  /** Selector for the panel these move with, or null for the page itself. */
+  panel: string | null;
+  shapes: Konva.Shape[];
+}
+
 /** Read the shapes out of a saved Konva stage. */
-function readShapes(canvas: string): Konva.Shape[] {
+function readShapes(canvas: string): SavedShapes[] {
   const saved = JSON.parse(canvas) as SerializedNode;
   const layers = saved.className === 'Stage' ? (saved.children ?? []) : [saved];
+  const create = (node: SerializedNode) => Konva.Node.create(node) as Konva.Shape;
   return layers
     .flatMap((layer) => layer.children ?? [])
     // The old frontend saved its selection box along with the drawing
     .filter((node) => node.className !== 'Transformer')
-    .map((node) => Konva.Node.create(node) as Konva.Shape);
+    .map((node) =>
+      typeof node.attrs?.panel === 'string'
+        ? { panel: node.attrs.panel, shapes: (node.children ?? []).map(create) }
+        : { panel: null, shapes: [create(node)] },
+    );
 }

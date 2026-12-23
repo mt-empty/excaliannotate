@@ -14,7 +14,9 @@ const EXAMPLES: [label: string, url: string][] = [
 export function renderHome(
   outlet: HTMLElement,
   navigate: (path: string) => void,
-) {
+): () => void {
+  const controller = new AbortController();
+  const { signal } = controller;
   const input = h('input', {
     type: 'text',
     id: 'url',
@@ -53,9 +55,10 @@ export function renderHome(
 
     setLoading(true);
     try {
-      const { session_id } = await apiClient.createSession(parsed.data);
-      navigate(`/annotate/${session_id}`);
+      const { session_id } = await apiClient.createSession(parsed.data, signal);
+      if (!signal.aborted) navigate(`/annotate/${session_id}`);
     } catch (err) {
+      if (signal.aborted) return;
       setError(err instanceof Error ? err.message : 'Failed to create session');
       setLoading(false);
     }
@@ -97,4 +100,7 @@ export function renderHome(
       ),
     ),
   );
+
+  // A capture that finishes after leaving must not pull the user back
+  return () => controller.abort();
 }

@@ -101,6 +101,49 @@ describe('saving', () => {
     expect(saveButton().disabled).toBe(true);
   });
 
+  describe('highlighting by clicking', () => {
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    let doc: Document;
+    const press = (type: string, detail: number) =>
+      doc.body.dispatchEvent(new MouseEvent(type, { detail, bubbles: true }));
+    const select = (from: number, to: number) => {
+      const text = doc.querySelector('p')!.firstChild!;
+      doc.getSelection()!.setBaseAndExtent(text, from, text, to);
+    };
+    const highlighted = () => {
+      const save = vi.spyOn(apiClient, 'saveAnnotations').mockResolvedValue({ ok: true });
+      saveButton().click();
+      return (save.mock.calls[0]?.[1] ?? []).flatMap((a) => (a.type === 'highlight' ? [a.text] : []));
+    };
+    beforeEach(() => {
+      doc = outlet.querySelector('iframe')!.contentDocument!;
+      doc.body.innerHTML = '<p>One two three</p>';
+      outlet.querySelector<HTMLButtonElement>('[aria-label="Highlight"]')!.click();
+      press('mousedown', 2);
+      select(4, 7); // the double-clicked word
+      press('mouseup', 2);
+    });
+
+    it('highlights a paragraph once on triple-click', async () => {
+      await wait(20);
+      press('mousedown', 3);
+      select(0, 13);
+      press('mouseup', 3);
+      await wait(20);
+      expect(highlighted()).toEqual(['One two three']);
+    });
+
+    it('highlights a word on double-click', async () => {
+      await wait(550);
+      expect(highlighted()).toEqual(['two']);
+    });
+
+    it('does not lose the word when something else happens first', () => {
+      window.dispatchEvent(new Event('pointerdown'));
+      expect(highlighted()).toEqual(['two']);
+    });
+  });
+
   it('responds to Ctrl+S inside the snapshot', () => {
     const save = vi.spyOn(apiClient, 'saveAnnotations').mockResolvedValue({ ok: true });
     edit();
