@@ -130,6 +130,19 @@ async fn main() {
 
     info!("Database initialized");
 
+    #[cfg(feature = "devtools")]
+    let ashurbanipal_router = {
+        let ashurbanipal_config = ashurbanipal_axum::Config::from_toml(
+            &std::fs::read_to_string("ashurbanipal.toml")
+                .expect("failed to read ashurbanipal.toml"),
+        )
+        .expect("invalid ashurbanipal config");
+        ashurbanipal_axum::router(
+            ashurbanipal_config,
+            vec![("primary".to_string(), ashurbanipal_axum::SqliteSource::new(pool.clone()))],
+        )
+    };
+
     let runner = Arc::new(SingleFileRunner::new(
         config.singlefile_image.clone(),
         config.singlefile_timeout_secs,
@@ -154,23 +167,31 @@ async fn main() {
             .allow_headers(Any)
     };
 
-    // Build router
-    let app = Router::new()
+    // Build router. Our own routes need `State<SqlitePool>`, but ashurbanipal
+    // bakes its state in internally and hands back a state-erased `Router`
+    // (`Router<()>`) — so our side has to shed its state via `with_state`
+    // before the two can `.merge()` (axum requires matching state types).
+    let api_router = Router::new()
         .route("/health", get(api::health::health_handler))
         .route("/test-snapshot", get(test_snapshot_handler))
         .route(
             "/api/sessions/from-url",
             post(api::sessions::create_session_handler),
         )
-        .route("/api/sessions/:id", get(api::sessions::get_session_handler))
+        .route("/api/sessions/{id}", get(api::sessions::get_session_handler))
         .route(
-            "/api/sessions/:id/annotations",
+            "/api/sessions/{id}/annotations",
             post(api::sessions::save_annotations_handler),
         )
+        .with_state(pool);
+
+    #[cfg(feature = "devtools")]
+    let api_router = api_router.merge(ashurbanipal_router);
+
+    let app = api_router
         .layer(middleware::from_fn(timing_middleware))
         .layer(axum::Extension(runner))
-        .layer(cors)
-        .with_state(pool);
+        .layer(cors);
 
     let addr: SocketAddr = config.bind_address.parse().expect("Invalid BIND_ADDRESS");
     info!("Starting server on {}", addr);

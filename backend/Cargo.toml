@@ -4,15 +4,30 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-axum = "0.7"
+axum = "0.8"
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sqlx = { version = "0.8", features = ["runtime-tokio", "sqlite"] }
+sqlx = { version = "0.9", features = ["runtime-tokio", "sqlite"] }
 dotenvy = "0.15"
 uuid = { version = "1", features = ["v4", "serde"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-tower-http = { version = "0.5", features = ["cors", "trace"] }
+tower-http = { version = "0.6", features = ["cors", "trace"] }
 url = "2"
 chrono = "0.4"
+
+ashurbanipal-axum = { version = "=0.12.0", features = ["sqlite"], optional = true }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+
+[features]
+# On by default so `cargo run`/`cargo build` (dev workflow) keeps working
+# unchanged; a production build must opt out explicitly with
+# `--no-default-features` (Cargo has no profile-based dependency selection —
+# `cfg(debug_assertions)` in `[target]` doesn't work, see
+# https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#platform-specific-dependencies)
+default = ["devtools"]
+devtools = ["dep:ashurbanipal-axum"]

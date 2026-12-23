@@ -153,3 +153,143 @@ pub async fn save_annotations_handler(
         share_url: None,
     }))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::{
+        body::Body,
+        http::{Request, StatusCode},
+        routing::{get, post},
+        Router,
+    };
+    use http_body_util::BodyExt;
+    use sqlx::sqlite::SqlitePoolOptions;
+    use tower::ServiceExt;
+
+    /// Builds an in-memory-DB router exposing only the session-read/save
+    /// routes (no SingleFileRunner/Docker dependency needed for these tests).
+    async fn test_app_with_session() -> (Router, String) {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("failed to open in-memory sqlite db");
+        crate::db::init_database(&pool)
+            .await
+            .expect("failed to init schema");
+
+        let session_id = Uuid::new_v4().to_string();
+        crate::db::create_session(
+            &pool,
+            &Session {
+                id: session_id.clone(),
+                original_url: "https://example.com".to_string(),
+                html_snapshot: "<html></html>".to_string(),
+                annotations_json: "[]".to_string(),
+                created_at: chrono::Utc::now().to_rfc3339(),
+            },
+        )
+        .await
+        .expect("failed to seed session");
+
+        let app = Router::new()
+            .route("/api/sessions/{id}", get(get_session_handler))
+            .route("/api/sessions/{id}/annotations", post(save_annotations_handler))
+            .with_state(pool);
+
+        (app, session_id)
+    }
+
+    // --- SSRF guard (validate_url) ---------------------------------------
+
+    #[test]
+    fn validate_url_rejects_known_ssrf_bypasses() {
+        let bypasses = [
+            // IPv6 unique-local range: host_str() keeps the brackets, so
+            // `starts_with("fd")`/`"fc"` can never match.
+            "http://[fd12:3456::1]/",
+            "http://[fc00::1]/",
+            // IPv4-mapped IPv6 localhost: not equal to "127.0.0.1" or
+            // "[::1]", so it slips past every check.
+            "http://[::ffff:127.0.0.1]/",
+        ];
+
+        for url in bypasses {
+            assert!(
+                validate_url(url).is_err(),
+                "expected {url} to be rejected as a private/loopback address, but it was allowed"
+            );
+        }
+    }
+
+    #[test]
+    fn validate_url_allows_public_https_url() {
+        assert!(validate_url("https://example.com/page").is_ok());
+    }
+
+    // --- save_annotations_handler shape validation ------------------------
+
+    #[tokio::test]
+    async fn save_annotations_rejects_malformed_highlight_shape() {
+        let (app, session_id) = test_app_with_session().await;
+
+        // Missing required fields (color/text/selector) for a `highlight`
+        // annotation, per frontend/src/services/schemas.ts.
+        let body = serde_json::json!({
+            "annotations": [{ "type": "highlight", "id": "x" }]
+        });
+
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri(format!("/api/sessions/{session_id}/annotations"))
+                    .header("content-type", "application/json")
+                    .body(Body::from(serde_json::to_vec(&body).unwrap()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(
+            response.status(),
+            StatusCode::BAD_REQUEST,
+            "malformed annotation shape was persisted instead of rejected"
+        );
+    }
+
+    // --- share_url response contract --------------------------------------
+
+    #[tokio::test]
+    async fn save_annotations_omits_share_url_when_absent() {
+        let (app, session_id) = test_app_with_session().await;
+
+        let body = serde_json::json!({ "annotations": [] });
+
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri(format!("/api/sessions/{session_id}/annotations"))
+                    .header("content-type", "application/json")
+                    .body(Body::from(serde_json::to_vec(&body).unwrap()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+
+        // frontend's SaveAnnotationsResponseSchema.share_url is
+        // `z.string().optional()`, which only accepts a *missing* key, not
+        // an explicit `null`.
+        assert!(
+            json.as_object().unwrap().get("share_url").is_none(),
+            "response contains \"share_url\": null, which Zod's .optional() rejects: {json}"
+        );
+    }
+}
