@@ -15,8 +15,10 @@ export type {
   SaveAnnotationsResponse,
 } from './schemas';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
+/** Same origin by default: in development, Vite passes `/api` on to the backend. */
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
 
+/** How long to wait for a response to start. A large snapshot can take longer to download. */
 const REQUEST_TIMEOUT_MS = 15_000;
 /** The backend waits up to 30s (by default) for a snapshot, so outlast it. */
 const CAPTURE_TIMEOUT_MS = 60_000;
@@ -58,6 +60,7 @@ export class ApiClient {
           ...options?.headers,
         },
       });
+      clearTimeout(timeoutId);
 
       if (!response.ok) {
         let errorMsg = `HTTP ${response.status}`;
@@ -89,11 +92,11 @@ export class ApiClient {
     }
   }
 
-  async createSession(url: string) {
+  async createSession(url: string, signal?: AbortSignal) {
     return this.request('/api/sessions/from-url', {
       method: 'POST',
       body: JSON.stringify({ url }),
-    }, CreateSessionResponseSchema, undefined, CAPTURE_TIMEOUT_MS);
+    }, CreateSessionResponseSchema, signal, CAPTURE_TIMEOUT_MS);
   }
 
   async getSession(sessionId: string, signal?: AbortSignal) {

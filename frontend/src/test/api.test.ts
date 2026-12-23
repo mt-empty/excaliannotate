@@ -81,6 +81,32 @@ describe('ApiClient failures', () => {
   });
 });
 
+it('does not cut off a large response that is still downloading', async () => {
+  vi.useFakeTimers();
+  try {
+    const session = {
+      session_id: 's',
+      original_url: 'https://example.com',
+      html_snapshot: '',
+      annotations: [],
+      created_at: '',
+    };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_, init) => {
+      const json = () =>
+        new Promise((resolve, reject) => {
+          init!.signal!.addEventListener('abort', () => reject(new Error('aborted')));
+          setTimeout(() => resolve(session), 120_000);
+        });
+      return { ok: true, json } as Response;
+    });
+    const opened = client.getSession('s');
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect((await opened).session_id).toBe('s');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 // ─── getSession ───────────────────────────────────────────────────────────────
 
 describe('ApiClient.getSession', () => {

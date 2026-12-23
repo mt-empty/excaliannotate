@@ -9,6 +9,10 @@ export default defineConfig({
   server: {
     host: true,
     port: 5173,
+    // The browser only needs to reach this server; it passes API calls on
+    proxy: {
+      '/api': process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:3000',
+    },
     hmr: {
       clientPort: 5173,
     },
