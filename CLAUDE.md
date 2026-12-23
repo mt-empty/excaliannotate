@@ -46,7 +46,7 @@ Backend reads from `.env` or environment:
 - `SINGLEFILE_TIMEOUT_SECS`, `MAX_SNAPSHOT_SIZE_MB`
 - `CORS_ALLOWED_ORIGINS` — comma-separated; if unset, allows all origins (dev only)
 
-Frontend reads `VITE_API_BASE_URL` (default `http://localhost:3000`).
+In development the browser only talks to Vite, which passes `/api` on to the backend. `API_PROXY_TARGET` changes where (default `http://127.0.0.1:3000`). Set `VITE_API_BASE_URL` only when the API is served from a different origin than the frontend.
 
 ## Architecture
 
@@ -63,7 +63,7 @@ Axum + SQLite via sqlx. Modules:
 - `models.rs` — shared types; `Annotation` mirrors the frontend's Zod schema
 - `error.rs` — unified `AppError` → HTTP response mapping
 
-The default `devtools` feature mounts a database browser and needs `ashurbanipal.toml` in the working directory. Production builds use `--no-default-features`.
+The default `devtools` feature mounts a database browser and needs `ashurbanipal.toml` in the working directory. It has no login, so keep it outside the CORS layer. Production builds use `--no-default-features`.
 
 Single SQLite table: `sessions(id, original_url, html_snapshot, annotations_json, created_at)`.
 
