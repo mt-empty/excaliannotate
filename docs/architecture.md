@@ -21,6 +21,16 @@ Development builds also mount [ashurbanipal](https://github.com/mt-empty/ashurba
 
 In development, the frontend's Vite server passes `/api` on to the backend, so the browser only needs to reach port 5173.
 
+## Captures
+
+A captured page is untrusted, and its scripts run while it is captured. Checking the submitted address isn't enough to keep it away from private services: it can redirect, embed other addresses, or have a name that later resolves differently.
+
+**The capture container has no network.** Its only connection is a socket to a proxy inside the backend (`egress.rs`), which looks up every address itself and connects only to public ones. `capture-relay.mjs` is loaded into the container and routes both the browser and SingleFile's own downloads through that socket. Anything that ignores it can't connect at all.
+
+The socket is in a folder mounted into the container. When the backend itself runs in Docker, that has to be a volume both can see: `CAPTURE_DIR` is where the backend has it, `CAPTURE_VOLUME` is its name for Docker.
+
+A capture that times out, grows too large, or is abandoned by the user has its container removed.
+
 ## Annotate page
 
 `frontend/src/pages/annotate.ts` owns the toolbar, saving and keyboard shortcuts. The work is done in `frontend/src/annotate/`:
@@ -54,9 +64,8 @@ Two older formats still load: highlights with only `id` and `text`, and drawings
 
 ## Known limits
 
-- **Private addresses:** the URL check covers literal IP addresses and `localhost`. A public name that resolves or redirects to a private address gets through, and captures run with `--network host`.
-- **Timeouts:** a capture that times out leaves its container running.
-- **Access:** anyone who can reach the backend can use it, including the database browser in development builds. Set `CORS_ALLOWED_ORIGINS` outside development, and don't expose it publicly until the points above are fixed.
+- **Captures:** if the backend itself is killed during a capture, that container runs until SingleFile finishes or gives up. The proxy needs Unix sockets shared with Docker, which was only tested on Linux.
+- **Access:** anyone who can reach the backend can use it, including the database browser in development builds. Set `CORS_ALLOWED_ORIGINS` outside development, and don't expose it publicly: there is no login.
 - **Page width:** drawings don't follow text when a page reflows, so they can shift at a different window width. Highlights always follow their text.
-- **Unsaved changes:** closing the tab or clicking Home asks first; the browser's Back button doesn't.
+- **Unsaved changes:** leaving asks first, but nothing is recovered after a crash.
 - **Browsers:** tested in Chrome only.

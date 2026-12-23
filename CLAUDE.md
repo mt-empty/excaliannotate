@@ -27,6 +27,7 @@ Or directly:
 cd backend && cargo run
 cd backend && cargo test
 cd backend && cargo test <test_name>     # single test
+cd backend && cargo test -- --ignored    # capture tests, need Docker
 cd backend && cargo clippy -- -D warnings
 
 # Frontend
@@ -44,6 +45,7 @@ Backend reads from `.env` or environment:
 - `BIND_ADDRESS` — default `0.0.0.0:3000`
 - `SINGLEFILE_IMAGE` — Docker image for snapshot capture
 - `SINGLEFILE_TIMEOUT_SECS`, `MAX_SNAPSHOT_SIZE_MB`
+- `CAPTURE_DIR`, `CAPTURE_VOLUME` — only needed when the backend runs in Docker; see `docker-compose.yml`
 - `CORS_ALLOWED_ORIGINS` — comma-separated; if unset, allows all origins (dev only)
 
 In development the browser only talks to Vite, which passes `/api` on to the backend. `API_PROXY_TARGET` changes where (default `http://127.0.0.1:3000`). Set `VITE_API_BASE_URL` only when the API is served from a different origin than the frontend.
@@ -59,6 +61,7 @@ Axum + SQLite via sqlx. Modules:
 - `main.rs` — router setup, CORS, middleware wiring
 - `api/sessions.rs` — session endpoints, URL safety check, annotation validation
 - `singlefile.rs` — runs the SingleFile Docker container to capture snapshots
+- `egress.rs`, `capture-relay.mjs` — the capture container's only way to the internet; keep it on `--network none`
 - `db.rs` — queries; creates the database if it is missing
 - `models.rs` — shared types; `Annotation` mirrors the frontend's Zod schema
 - `error.rs` — unified `AppError` → HTTP response mapping
