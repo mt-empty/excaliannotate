@@ -1,5 +1,6 @@
 import { apiClient } from '../services/api';
 import { h, icon } from '../lib/dom';
+import { LEAVE_EVENT } from '../router';
 import { icons, type IconName } from '../lib/icons';
 import type { GetSessionResponse } from '../services/schemas';
 import { Drawing, STROKE_COLORS, type CanvasTool } from '../annotate/drawing';
@@ -228,11 +229,14 @@ export function renderAnnotate(outlet: HTMLElement, sessionId: string): () => vo
     },
     { signal },
   );
-  home.addEventListener('click', (e) => {
-    // Opening Home in another tab doesn't leave this page
-    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-    if (history.isDirty && !confirm('Leave without saving your changes?')) e.preventDefault();
-  });
+  outlet.addEventListener(
+    LEAVE_EVENT,
+    (e) => {
+      finishPendingHighlight();
+      if (history.isDirty && !confirm('Leave without saving your changes?')) e.preventDefault();
+    },
+    { signal },
+  );
 
   const showLoading = () => {
     let i = 0;

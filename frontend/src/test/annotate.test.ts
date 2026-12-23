@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { renderAnnotate } from '../pages/annotate';
+import { LEAVE_EVENT } from '../router';
 import { apiClient } from '../services/api';
 import type { History } from '../annotate/history';
 
@@ -162,14 +163,7 @@ describe('saving', () => {
 
   it('asks before leaving with unsaved changes only', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    const leave = () => {
-      const event = new MouseEvent('click', { bubbles: true, cancelable: true });
-      // Stop jsdom from attempting the navigation, after our own listener has run
-      let prevented = false;
-      outlet.addEventListener('click', (e) => { prevented = e.defaultPrevented; e.preventDefault(); }, { once: true });
-      outlet.querySelector('[aria-label="Home"]')!.dispatchEvent(event);
-      return !prevented;
-    };
+    const leave = () => outlet.dispatchEvent(new Event(LEAVE_EVENT, { cancelable: true }));
     expect(leave()).toBe(true);
     expect(confirm).not.toHaveBeenCalled();
     edit();

@@ -20,10 +20,17 @@ export function matchPath(
   return params;
 }
 
+/**
+ * Sent to the outlet before leaving a page. Call `preventDefault()` to stay.
+ */
+export const LEAVE_EVENT = 'page:leave';
+
 export class Router {
   private outlet: HTMLElement;
   private routes: Route[];
   private cleanup: void | (() => void) = undefined;
+  /** Position in the browser history, so that Back and Forward can be reversed. */
+  private index = 0;
 
   constructor(outlet: HTMLElement, routes: Route[]) {
     this.outlet = outlet;
@@ -31,7 +38,9 @@ export class Router {
   }
 
   start() {
-    window.addEventListener('popstate', () => this.resolve());
+    this.index = historyIndex() ?? 0;
+    history.replaceState({ index: this.index }, '');
+    window.addEventListener('popstate', () => this.onHistoryMove());
     document.addEventListener('click', (e) => {
       const a = (e.target as Element).closest?.('a[data-link]');
       if (!(a instanceof HTMLAnchorElement) || e.defaultPrevented || e.button !== 0) return;
@@ -43,8 +52,30 @@ export class Router {
   }
 
   navigate(path: string) {
-    history.pushState(null, '', path);
+    if (!this.mayLeave()) return;
+    history.pushState({ index: ++this.index }, '', path);
     this.resolve();
+  }
+
+  private onHistoryMove() {
+    const index = historyIndex();
+    if (index === undefined) {
+      // Only the #fragment was edited, which is still the same page
+      history.replaceState({ index: this.index }, '');
+      return;
+    }
+    if (index === this.index) return; // back where we were, after staying
+    if (!this.mayLeave()) {
+      // The browser has already moved, so move it back
+      history.go(this.index - index);
+      return;
+    }
+    this.index = index;
+    this.resolve();
+  }
+
+  private mayLeave(): boolean {
+    return this.outlet.dispatchEvent(new Event(LEAVE_EVENT, { cancelable: true }));
   }
 
   private resolve() {
@@ -60,4 +91,9 @@ export class Router {
     }
     this.outlet.textContent = 'Not found';
   }
+}
+
+function historyIndex(): number | undefined {
+  const index = (history.state as { index?: unknown } | null)?.index;
+  return typeof index === 'number' ? index : undefined;
 }
