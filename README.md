@@ -1,6 +1,6 @@
 # Excaliannote
 
-Annotate web pages with highlights, drawings and notes.
+Annotate web pages with highlights and drawings. Notes are planned.
 
 Submit a URL and the backend captures a self-contained snapshot of the page. You then mark it up in the browser and come back to it later from its link.
 
@@ -18,7 +18,7 @@ mise run test
 mise run lint
 ```
 
-Or `docker compose up`. The frontend is at http://localhost:5173 and the API at http://localhost:3000.
+The frontend is at http://localhost:5173 and the API at http://localhost:3000. Capturing pages needs Docker. `docker compose up` runs the backend on its own.
 
 ## More
 

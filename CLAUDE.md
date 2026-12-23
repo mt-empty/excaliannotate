@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What This Is
 
-**Excaliannote** — a web app for annotating web page snapshots with highlights, drawings, and notes. Users submit a URL, the backend captures a self-contained HTML snapshot via SingleFile (Docker), and the frontend loads it in an iframe with an annotation layer on top.
+**Excaliannote** — a web app for annotating web page snapshots with highlights and drawings (notes are planned). Users submit a URL, the backend captures a self-contained HTML snapshot via SingleFile (Docker), and the frontend loads it in an iframe with annotation layers on top.
 
 ## Commands
 
@@ -50,38 +50,40 @@ Frontend reads `VITE_API_BASE_URL` (default `http://localhost:3000`).
 
 ## Architecture
 
+Read `docs/architecture.md` first: it explains the capture-to-save flow, the saved format, and the known limits.
+
 ### Backend (`backend/src/`)
 
 Axum + SQLite via sqlx. Modules:
 
 - `main.rs` — router setup, CORS, middleware wiring
-- `api/sessions.rs` — session CRUD + SSRF-guarded URL validation
-- `singlefile.rs` — spawns `capsulecode/singlefile` Docker container to capture HTML snapshots
-- `models.rs` — shared Rust types
+- `api/sessions.rs` — session endpoints, URL safety check, annotation validation
+- `singlefile.rs` — runs the SingleFile Docker container to capture snapshots
+- `db.rs` — queries; creates the database if it is missing
+- `models.rs` — shared types; `Annotation` mirrors the frontend's Zod schema
 - `error.rs` — unified `AppError` → HTTP response mapping
+
+The default `devtools` feature mounts a database browser and needs `ashurbanipal.toml` in the working directory. Production builds use `--no-default-features`.
 
 Single SQLite table: `sessions(id, original_url, html_snapshot, annotations_json, created_at)`.
 
 ### Frontend (`frontend/src/`)
 
-React + TypeScript + Konva + Tailwind. Pages: `HomePage`, `AnnotatePage`. The annotation layer is split across three hooks that `AnnotatePage` composes:
+Plain TypeScript + Vite + Konva + Zod, with no UI framework. Pages in `pages/` are functions that render into an outlet and may return a cleanup function. Build elements with `h()` from `lib/dom.ts`.
 
-- `useIframeAnnotator` — loads the HTML snapshot as a Blob URL into an `<iframe>`, injects a Konva `<canvas>` into the iframe's DOM, and resizes it to cover the full scrollable document via `ResizeObserver`
-- `useHighlightTools` — captures text selections from the iframe's `contentDocument`, stores them as W3C-style `TextQuoteSelector` objects, and applies them via the CSS Custom Highlight API (`CSS.highlights`)
-- `useDrawingTools` — manages Konva stage/layer for pen, rect, arrow, select, and erase tools
+- `pages/annotate.ts` — toolbar, saving, shortcuts; composes the modules below
+- `annotate/snapshot.ts`, `highlights.ts`, `text-quote.ts`, `drawing.ts`, `history.ts`
 
-`AnnotatePage` owns the undo/redo stack (command objects with `undo`/`redo` callbacks), local draft autosave (`localStorage`), and draft recovery UI.
+Things that are easy to break:
 
-**Type safety**: API schemas are defined in `services/schemas.ts` using Zod. All TypeScript types are derived from those schemas — never define types manually for API shapes.
+- The snapshot iframe must stay `sandbox="allow-same-origin"` without `allow-scripts`. The Konva canvas therefore lives over the iframe, because browsers don't display a canvas inside it.
+- jsdom has no canvas, layout or CSS highlights, so passing tests don't show that anything is visible. Check annotation changes in a real browser.
+- Objects from the iframe belong to another window: `instanceof` checks against them fail.
 
-### Annotation Data Model
+**Type safety**: API schemas are defined in `services/schemas.ts` using Zod, and TypeScript types are derived from them. When the annotation format changes, update `backend/src/models.rs` too, and keep old sessions loading.
 
-Two annotation types (see `services/schemas.ts`):
-- `highlight` — `{ type, id, color, text, selector: { exact, prefix, suffix, blockSelector } }`
-- `drawing` — `{ type, canvas }` where `canvas` is Konva's `stage.toJSON()` — a single JSON blob for all shapes
+## Development Workflow
 
-### Development Workflow
+Stories live in `stories/open/` (active) and `stories/done/` (finished). Each story defines Acceptance Criteria that scope the work. Branch naming: `story/NNN-short-name`. Only implement what is in the active story's AC.
 
-Stories live in `stories/open/` (active) and `stories/done/` (merged). Each story defines Acceptance Criteria that scope the work. Branch naming: `story/NNN-short-name`. Only implement what is in the active story's AC.
-
-Frontend tests use Vitest + Testing Library (`frontend/src/test/`). Backend tests use `cargo test`.
+Frontend tests use Vitest (`frontend/src/test/`). Backend tests use `cargo test`.
