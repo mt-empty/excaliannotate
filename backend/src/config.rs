@@ -1,4 +1,5 @@
 use std::env;
+use std::path::PathBuf;
 
 #[derive(Debug, Clone)]
 #[allow(dead_code)]
@@ -6,6 +7,11 @@ pub struct Config {
     pub database_url: String,
     pub bind_address: String,
     pub singlefile_image: String,
+    /// Folder for the socket that captures reach the internet through.
+    pub capture_dir: PathBuf,
+    /// The same folder as Docker knows it. Only differs from `capture_dir` when
+    /// the backend itself runs in a container; then it is a shared volume.
+    pub capture_volume: String,
     pub singlefile_timeout_secs: u64,
     pub max_snapshot_size_mb: usize,
     /// Comma-separated list of allowed CORS origins (e.g. "https://example.com").
@@ -15,12 +21,23 @@ pub struct Config {
 
 impl Config {
     pub fn from_env() -> Result<Self, ConfigError> {
+        let capture_dir = env::var("CAPTURE_DIR").map_or_else(
+            |_| {
+                // Kept short: a socket's path can't exceed about 100 characters
+                let id = uuid::Uuid::new_v4().simple().to_string();
+                env::temp_dir().join(format!("excaliannote-{}", &id[..8]))
+            },
+            PathBuf::from,
+        );
         Ok(Config {
             database_url: env::var("DATABASE_URL")
                 .unwrap_or_else(|_| "sqlite://data/excaliannotate.db".to_string()),
             bind_address: env::var("BIND_ADDRESS").unwrap_or_else(|_| "0.0.0.0:3000".to_string()),
             singlefile_image: env::var("SINGLEFILE_IMAGE")
                 .unwrap_or_else(|_| "capsulecode/singlefile:latest".to_string()),
+            capture_volume: env::var("CAPTURE_VOLUME")
+                .unwrap_or_else(|_| capture_dir.display().to_string()),
+            capture_dir,
             singlefile_timeout_secs: env::var("SINGLEFILE_TIMEOUT_SECS")
                 .ok()
                 .and_then(|s| s.parse().ok())

@@ -5,12 +5,12 @@ use axum::{
     Json,
 };
 use sqlx::SqlitePool;
-use std::net::{Ipv4Addr, Ipv6Addr};
 use std::sync::Arc;
 use tracing::info;
-use url::Host;
+use url::{Host, Url};
 use uuid::Uuid;
 
+use crate::egress::{is_public, resolve, ResolveError};
 use crate::error::AppError;
 use crate::models::{
     Annotation, CreateSessionRequest, CreateSessionResponse, GetSessionResponse,
@@ -19,9 +19,9 @@ use crate::models::{
 use crate::singlefile::SingleFileRunner;
 
 /// Validate URL for SSRF protection
-pub(crate) fn validate_url(url: &str) -> Result<(), AppError> {
-    let parsed = url::Url::parse(url)
-        .map_err(|e| AppError::InvalidUrl(format!("Invalid URL format: {}", e)))?;
+fn validate_url(url: &str) -> Result<Url, AppError> {
+    let parsed =
+        Url::parse(url).map_err(|e| AppError::InvalidUrl(format!("Invalid URL format: {}", e)))?;
 
     // Only allow HTTP and HTTPS
     // TODO: in production, allow only HTTPS and consider additional checks (e.g. block certain domains)
@@ -39,40 +39,33 @@ pub(crate) fn validate_url(url: &str) -> Result<(), AppError> {
             domain.eq_ignore_ascii_case("localhost")
                 || domain.to_ascii_lowercase().ends_with(".localhost")
         }
-        Some(Host::Ipv4(ip)) => is_blocked_ipv4(ip),
-        Some(Host::Ipv6(ip)) => is_blocked_ipv6(ip),
+        Some(Host::Ipv4(ip)) => !is_public(ip.into()),
+        Some(Host::Ipv6(ip)) => !is_public(ip.into()),
         None => true,
     };
 
     if blocked {
-        return Err(AppError::InvalidUrl(
-            "Access to private IP ranges is not allowed".to_string(),
-        ));
+        return Err(private_address());
     }
 
-    Ok(())
+    Ok(parsed)
 }
 
-fn is_blocked_ipv4(ip: Ipv4Addr) -> bool {
-    let [a, b, ..] = ip.octets();
-    a == 0 // "this network", includes 0.0.0.0
-        || ip.is_loopback()
-        || ip.is_private()
-        || ip.is_link_local()
-        || ip.is_multicast()
-        || ip.is_broadcast()
-        || (a == 100 && (64..128).contains(&b)) // carrier-grade NAT
+/// Validate a URL and check where its name leads. Captures are also filtered
+/// while they run (see `egress`); this gives the user a clear answer up front.
+pub(crate) async fn check_url(url: &str) -> Result<(), AppError> {
+    let parsed = validate_url(url)?;
+    match resolve(&parsed, is_public).await {
+        Ok(_) => Ok(()),
+        Err(ResolveError::Blocked) => Err(private_address()),
+        Err(ResolveError::NotFound) => Err(AppError::InvalidUrl(
+            "Couldn’t find that site. Check the address.".to_string(),
+        )),
+    }
 }
 
-fn is_blocked_ipv6(ip: Ipv6Addr) -> bool {
-    // `to_ipv4` covers both mapped (::ffff:a.b.c.d) and the deprecated
-    // compatible (::a.b.c.d) forms, which includes `::` and `::1`.
-    ip.to_ipv4().is_some_and(is_blocked_ipv4)
-        || ip.is_loopback()
-        || ip.is_unspecified()
-        || ip.is_unique_local()
-        || ip.is_unicast_link_local()
-        || ip.is_multicast()
+fn private_address() -> AppError {
+    AppError::InvalidUrl("Private network addresses can’t be captured".to_string())
 }
 
 /// POST /api/sessions/from-url
@@ -85,7 +78,7 @@ pub async fn create_session_handler(
     info!("Creating session for URL: {}", payload.url);
 
     // Validate URL
-    validate_url(&payload.url)?;
+    check_url(&payload.url).await?;
 
     // Capture snapshot using SingleFile
     let html_snapshot = runner.capture_snapshot(&payload.url).await?;

@@ -1,6 +1,7 @@
 mod api;
 mod config;
 mod db;
+mod egress;
 mod error;
 mod models;
 mod singlefile;
@@ -18,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 use std::net::SocketAddr;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use tower_http::cors::{Any, CorsLayer};
 use tracing::{error, info};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
@@ -61,7 +62,7 @@ async fn test_snapshot_handler(
     Extension(runner): Extension<Arc<SingleFileRunner>>,
     Query(params): Query<TestSnapshotParams>,
 ) -> impl IntoResponse {
-    if let Err(e) = crate::api::sessions::validate_url(&params.url) {
+    if let Err(e) = crate::api::sessions::check_url(&params.url).await {
         return (
             StatusCode::BAD_REQUEST,
             Json(TestSnapshotResponse {
@@ -216,11 +217,15 @@ async fn main() {
 
     info!("Database initialized");
 
-    let runner = Arc::new(SingleFileRunner::new(
-        config.singlefile_image.clone(),
-        config.singlefile_timeout_secs,
-        config.max_snapshot_size_mb,
-    ));
+    egress::start_proxy(&config.capture_dir, egress::is_public)
+        .await
+        .expect("Failed to start the capture proxy");
+    let runner = Arc::new(SingleFileRunner {
+        docker_image: config.singlefile_image.clone(),
+        capture_volume: config.capture_volume.clone(),
+        timeout: Duration::from_secs(config.singlefile_timeout_secs),
+        max_size_bytes: config.max_snapshot_size_mb * 1024 * 1024,
+    });
 
     let app = build_app(pool, runner, config.cors_allowed_origins.as_deref());
 
@@ -242,7 +247,12 @@ mod tests {
     async fn get_as_other_site(path: &str, host: &str) -> Response {
         let pool = db::create_pool("sqlite::memory:").await.unwrap();
         db::init_database(&pool).await.unwrap();
-        let runner = Arc::new(SingleFileRunner::new("unused".to_string(), 1, 1));
+        let runner = Arc::new(SingleFileRunner {
+            docker_image: "unused".to_string(),
+            capture_volume: "unused".to_string(),
+            timeout: Duration::ZERO,
+            max_size_bytes: 0,
+        });
         build_app(pool, runner, None)
             .oneshot(
                 Request::builder()
