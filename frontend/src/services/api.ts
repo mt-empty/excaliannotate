@@ -17,6 +17,10 @@ export type {
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
 
+const REQUEST_TIMEOUT_MS = 15_000;
+/** The backend waits up to 30s (by default) for a snapshot, so outlast it. */
+const CAPTURE_TIMEOUT_MS = 60_000;
+
 export interface ApiError {
   error: string;
 }
@@ -33,11 +37,12 @@ export class ApiClient {
     options?: RequestInit,
     schema?: z.ZodType<T>,
     signal?: AbortSignal,
+    timeoutMs = REQUEST_TIMEOUT_MS,
   ): Promise<T> {
     const url = `${this.baseUrl}${endpoint}`;
 
     const timeoutController = new AbortController();
-    const timeoutId = setTimeout(() => timeoutController.abort(), 15_000);
+    const timeoutId = setTimeout(() => timeoutController.abort(), timeoutMs);
 
     // Combine caller signal with our timeout signal
     const combinedSignal = signal
@@ -68,6 +73,9 @@ export class ApiClient {
       const data = await response.json();
       return schema ? schema.parse(data) : (data as T);
     } catch (error) {
+      if (timeoutController.signal.aborted) {
+        throw new Error('The server took too long to respond');
+      }
       if (error instanceof Error) {
         throw error;
       }
@@ -81,7 +89,7 @@ export class ApiClient {
     return this.request('/api/sessions/from-url', {
       method: 'POST',
       body: JSON.stringify({ url }),
-    }, CreateSessionResponseSchema);
+    }, CreateSessionResponseSchema, undefined, CAPTURE_TIMEOUT_MS);
   }
 
   async getSession(sessionId: string, signal?: AbortSignal) {
