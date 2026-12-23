@@ -1,7 +1,7 @@
 use std::process::Command;
 use std::time::Duration;
-use tracing::{debug, error, info};
 use tokio::time::timeout;
+use tracing::{debug, error, info};
 
 #[derive(Debug)]
 #[allow(dead_code)]

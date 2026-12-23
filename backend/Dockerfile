@@ -1,16 +1,16 @@
 # Use Rust official image
-FROM rust:1.83-bookworm as builder
+FROM rust:1.94-bookworm AS builder
 
 WORKDIR /build
 
 # Copy manifests
-COPY Cargo.toml ./
+COPY Cargo.toml Cargo.lock ./
 
 # Copy source code
 COPY src ./src
 
-# Build the application
-RUN cargo build --release
+# Build without the default `devtools` feature (database browser, dev only)
+RUN cargo build --release --locked --no-default-features
 
 # Runtime stage
 FROM debian:bookworm-slim

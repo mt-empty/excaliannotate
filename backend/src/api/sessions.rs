@@ -5,14 +5,16 @@ use axum::{
     Json,
 };
 use sqlx::SqlitePool;
+use std::net::{Ipv4Addr, Ipv6Addr};
 use std::sync::Arc;
 use tracing::info;
+use url::Host;
 use uuid::Uuid;
 
 use crate::error::AppError;
 use crate::models::{
-    CreateSessionRequest, CreateSessionResponse, GetSessionResponse, SaveAnnotationsRequest,
-    SaveAnnotationsResponse, Session,
+    Annotation, CreateSessionRequest, CreateSessionResponse, GetSessionResponse,
+    SaveAnnotationsRequest, SaveAnnotationsResponse, Session,
 };
 use crate::singlefile::SingleFileRunner;
 
@@ -29,42 +31,48 @@ pub(crate) fn validate_url(url: &str) -> Result<(), AppError> {
         ));
     }
 
-    // Block localhost and private IP ranges
-    if let Some(host) = parsed.host_str() {
-        if host == "localhost"
-            || host == "127.0.0.1"
-            || host == "0.0.0.0"
-            || host.starts_with("192.168.")
-            || host.starts_with("10.")
-            || host.starts_with("172.16.")
-            || host.starts_with("172.17.")
-            || host.starts_with("172.18.")
-            || host.starts_with("172.19.")
-            || host.starts_with("172.20.")
-            || host.starts_with("172.21.")
-            || host.starts_with("172.22.")
-            || host.starts_with("172.23.")
-            || host.starts_with("172.24.")
-            || host.starts_with("172.25.")
-            || host.starts_with("172.26.")
-            || host.starts_with("172.27.")
-            || host.starts_with("172.28.")
-            || host.starts_with("172.29.")
-            || host.starts_with("172.30.")
-            || host.starts_with("172.31.")
-            || host.starts_with("169.254.") // Link-local
-            || host == "[::1]" // IPv6 localhost
-            || host.starts_with("fd") // IPv6 private
-            || host.starts_with("fc")
-        // IPv6 private
-        {
-            return Err(AppError::InvalidUrl(
-                "Access to private IP ranges is not allowed".to_string(),
-            ));
+    // Block localhost and non-public IP ranges. The `url` crate has already
+    // normalised alternative IPv4 spellings (e.g. `127.1`, `0x7f000001`).
+    let blocked = match parsed.host() {
+        Some(Host::Domain(domain)) => {
+            let domain = domain.trim_end_matches('.');
+            domain.eq_ignore_ascii_case("localhost")
+                || domain.to_ascii_lowercase().ends_with(".localhost")
         }
+        Some(Host::Ipv4(ip)) => is_blocked_ipv4(ip),
+        Some(Host::Ipv6(ip)) => is_blocked_ipv6(ip),
+        None => true,
+    };
+
+    if blocked {
+        return Err(AppError::InvalidUrl(
+            "Access to private IP ranges is not allowed".to_string(),
+        ));
     }
 
     Ok(())
+}
+
+fn is_blocked_ipv4(ip: Ipv4Addr) -> bool {
+    let [a, b, ..] = ip.octets();
+    a == 0 // "this network", includes 0.0.0.0
+        || ip.is_loopback()
+        || ip.is_private()
+        || ip.is_link_local()
+        || ip.is_multicast()
+        || ip.is_broadcast()
+        || (a == 100 && (64..128).contains(&b)) // carrier-grade NAT
+}
+
+fn is_blocked_ipv6(ip: Ipv6Addr) -> bool {
+    // `to_ipv4` covers both mapped (::ffff:a.b.c.d) and the deprecated
+    // compatible (::a.b.c.d) forms, which includes `::` and `::1`.
+    ip.to_ipv4().is_some_and(is_blocked_ipv4)
+        || ip.is_loopback()
+        || ip.is_unspecified()
+        || ip.is_unique_local()
+        || ip.is_unicast_link_local()
+        || ip.is_multicast()
 }
 
 /// POST /api/sessions/from-url
@@ -139,8 +147,12 @@ pub async fn save_annotations_handler(
 ) -> Result<Json<SaveAnnotationsResponse>, AppError> {
     info!("Saving annotations for session: {}", session_id);
 
+    // Reject shapes the frontend could not load again
+    let annotations: Vec<Annotation> = serde_json::from_value(payload.annotations)
+        .map_err(|e| AppError::InvalidAnnotations(format!("Invalid annotations: {}", e)))?;
+
     // Serialize annotations to JSON string
-    let annotations_json = serde_json::to_string(&payload.annotations)
+    let annotations_json = serde_json::to_string(&annotations)
         .map_err(|e| AppError::Internal(format!("Failed to serialize annotations: {}", e)))?;
 
     // Update in database
@@ -195,7 +207,10 @@ mod tests {
 
         let app = Router::new()
             .route("/api/sessions/{id}", get(get_session_handler))
-            .route("/api/sessions/{id}/annotations", post(save_annotations_handler))
+            .route(
+                "/api/sessions/{id}/annotations",
+                post(save_annotations_handler),
+            )
             .with_state(pool);
 
         (app, session_id)
@@ -213,6 +228,20 @@ mod tests {
             // IPv4-mapped IPv6 localhost: not equal to "127.0.0.1" or
             // "[::1]", so it slips past every check.
             "http://[::ffff:127.0.0.1]/",
+            "http://[::ffff:169.254.169.254]/latest/meta-data/",
+            "http://[::1]/",
+            "http://[::]/",
+            "http://[fe80::1]/",
+            "http://127.0.0.2/",
+            "http://127.1/",
+            "http://10.0.0.1/",
+            "http://172.31.0.1/",
+            "http://192.168.1.1/",
+            "http://169.254.169.254/",
+            "http://100.64.0.1/",
+            "http://localhost:3000/",
+            "http://localhost./",
+            "http://app.localhost/",
         ];
 
         for url in bypasses {
@@ -225,7 +254,17 @@ mod tests {
 
     #[test]
     fn validate_url_allows_public_https_url() {
-        assert!(validate_url("https://example.com/page").is_ok());
+        for url in [
+            "https://example.com/page",
+            // Names and addresses the old prefix checks wrongly rejected
+            "https://fcbarcelona.com/",
+            "https://fd.example.com/",
+            "https://10.example.com/",
+            "https://172.32.0.1/",
+            "https://[2606:4700:4700::1111]/",
+        ] {
+            assert!(validate_url(url).is_ok(), "expected {url} to be allowed");
+        }
     }
 
     // --- save_annotations_handler shape validation ------------------------
@@ -257,6 +296,47 @@ mod tests {
             StatusCode::BAD_REQUEST,
             "malformed annotation shape was persisted instead of rejected"
         );
+    }
+
+    #[tokio::test]
+    async fn save_annotations_round_trips_valid_annotations() {
+        let (app, session_id) = test_app_with_session().await;
+        let annotations = serde_json::json!([
+            {
+                "type": "highlight", "id": "h1", "color": "yellow", "text": "hi",
+                "selector": { "exact": "hi", "prefix": "", "suffix": "", "blockSelector": "p" }
+            },
+            { "type": "drawing", "canvas": "{}" }
+        ]);
+
+        let saved = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri(format!("/api/sessions/{session_id}/annotations"))
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        serde_json::json!({ "annotations": annotations }).to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(saved.status(), StatusCode::OK);
+
+        let loaded = app
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/api/sessions/{session_id}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let bytes = loaded.into_body().collect().await.unwrap().to_bytes();
+        let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(json["annotations"], annotations);
     }
 
     // --- share_url response contract --------------------------------------

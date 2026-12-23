@@ -139,7 +139,10 @@ async fn main() {
         .expect("invalid ashurbanipal config");
         ashurbanipal_axum::router(
             ashurbanipal_config,
-            vec![("primary".to_string(), ashurbanipal_axum::SqliteSource::new(pool.clone()))],
+            vec![(
+                "primary".to_string(),
+                ashurbanipal_axum::SqliteSource::new(pool.clone()),
+            )],
         )
     };
 
@@ -152,10 +155,7 @@ async fn main() {
     // Build CORS layer: use an explicit allowlist when configured, otherwise
     // fall back to allow-any (development only).
     let cors = if let Some(origins) = &config.cors_allowed_origins {
-        let allowed: Vec<HeaderValue> = origins
-            .iter()
-            .filter_map(|o| o.parse().ok())
-            .collect();
+        let allowed: Vec<HeaderValue> = origins.iter().filter_map(|o| o.parse().ok()).collect();
         CorsLayer::new()
             .allow_origin(allowed)
             .allow_methods(Any)
@@ -178,7 +178,10 @@ async fn main() {
             "/api/sessions/from-url",
             post(api::sessions::create_session_handler),
         )
-        .route("/api/sessions/{id}", get(api::sessions::get_session_handler))
+        .route(
+            "/api/sessions/{id}",
+            get(api::sessions::get_session_handler),
+        )
         .route(
             "/api/sessions/{id}/annotations",
             post(api::sessions::save_annotations_handler),

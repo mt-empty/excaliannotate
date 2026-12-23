@@ -29,9 +29,12 @@ impl Config {
                 .ok()
                 .and_then(|s| s.parse().ok())
                 .unwrap_or(50),
-            cors_allowed_origins: env::var("CORS_ALLOWED_ORIGINS")
-                .ok()
-                .map(|s| s.split(',').map(|o| o.trim().to_string()).filter(|o| !o.is_empty()).collect()),
+            cors_allowed_origins: env::var("CORS_ALLOWED_ORIGINS").ok().map(|s| {
+                s.split(',')
+                    .map(|o| o.trim().to_string())
+                    .filter(|o| !o.is_empty())
+                    .collect()
+            }),
         })
     }
 }

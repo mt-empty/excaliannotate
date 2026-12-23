@@ -14,7 +14,7 @@ services:
       - SINGLEFILE_IMAGE=capsulecode/singlefile:latest
       - SINGLEFILE_TIMEOUT_SECS=30
       - MAX_SNAPSHOT_SIZE_MB=50
-      - RUST_LOG=excaliannote_backend=debug,tower_http=debug
+      - RUST_LOG=excaliannotate_backend=debug,tower_http=debug
     restart: unless-stopped
     networks:
       - excaliannotate

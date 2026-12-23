@@ -4,11 +4,14 @@ use axum::{
     Json,
 };
 use serde_json::json;
-use std::fmt;use tracing::error;
+use std::fmt;
+use tracing::error;
+
 #[derive(Debug)]
 pub enum AppError {
     Database(String),
     InvalidUrl(String),
+    InvalidAnnotations(String),
     SnapshotCapture(String),
     NotFound(String),
     Internal(String),
@@ -19,6 +22,7 @@ impl fmt::Display for AppError {
         match self {
             AppError::Database(msg) => write!(f, "Database error: {}", msg),
             AppError::InvalidUrl(msg) => write!(f, "Invalid URL: {}", msg),
+            AppError::InvalidAnnotations(msg) => write!(f, "{}", msg),
             AppError::SnapshotCapture(msg) => write!(f, "Snapshot capture failed: {}", msg),
             AppError::NotFound(msg) => write!(f, "Not found: {}", msg),
             AppError::Internal(msg) => write!(f, "Internal error: {}", msg),
@@ -33,17 +37,28 @@ impl IntoResponse for AppError {
         let (status, error_message) = match self {
             AppError::Database(msg) => {
                 error!("Database error: {}", msg);
-                (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error".to_string())
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "Internal server error".to_string(),
+                )
             }
-            AppError::InvalidUrl(msg) => (StatusCode::BAD_REQUEST, msg),
+            AppError::InvalidUrl(msg) | AppError::InvalidAnnotations(msg) => {
+                (StatusCode::BAD_REQUEST, msg)
+            }
             AppError::SnapshotCapture(msg) => {
                 error!("Snapshot capture error: {}", msg);
-                (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error".to_string())
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "Internal server error".to_string(),
+                )
             }
             AppError::NotFound(msg) => (StatusCode::NOT_FOUND, msg),
             AppError::Internal(msg) => {
                 error!("Internal error: {}", msg);
-                (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error".to_string())
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "Internal server error".to_string(),
+                )
             }
         };
 
