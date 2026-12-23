@@ -122,6 +122,26 @@ describe('GetSessionResponseSchema', () => {
   });
 });
 
+describe('highlights saved by the first version', () => {
+  const parse = (annotation: object) =>
+    GetSessionResponseSchema.parse({ ...validSession, annotations: [annotation] }).annotations[0];
+
+  it('fills in a colour and a text-only selector', () => {
+    expect(parse({ type: 'highlight', id: 'h1', text: 'hello' })).toEqual({
+      type: 'highlight',
+      id: 'h1',
+      text: 'hello',
+      color: 'yellow',
+      selector: { exact: 'hello', prefix: '', suffix: '', blockSelector: 'body' },
+    });
+  });
+
+  it('leaves complete highlights alone and still rejects damaged ones', () => {
+    expect(parse(validHighlight)).toEqual(validHighlight);
+    expect(() => parse({ type: 'highlight', id: 'h1', text: 'x', color: 'pink' })).toThrow();
+  });
+});
+
 // ─── CreateSessionResponseSchema ─────────────────────────────────────────────
 
 describe('CreateSessionResponseSchema', () => {

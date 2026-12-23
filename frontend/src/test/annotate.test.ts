@@ -1,6 +1,21 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { renderAnnotate } from '../pages/annotate';
 import { apiClient } from '../services/api';
+import type { History } from '../annotate/history';
+
+// Drawing needs a canvas, which jsdom lacks; annotation-layers.test.ts covers it
+let history: History;
+vi.mock('../annotate/drawing', () => ({
+  STROKE_COLORS: { red: '#e53e3e' },
+  Drawing: class {
+    constructor(_: unknown, h: History) { history = h; }
+    setTool() {}
+    load() { return 0; }
+    toAnnotations() { return [{ type: 'drawing', canvas: '{}' }]; }
+    cancel() { return false; }
+    destroy() {}
+  },
+}));
 
 const tick = () => new Promise((r) => setTimeout(r));
 let outlet: HTMLElement;
@@ -44,5 +59,80 @@ describe('annotate page', () => {
     pen.click();
     expect(pen.getAttribute('aria-pressed')).toBe('true');
     expect(outlet.querySelector('[aria-label="Read"]')!.getAttribute('aria-pressed')).toBe('false');
+  });
+});
+
+describe('saving', () => {
+  const edit = () => history.push({ undo: () => {}, redo: () => {} });
+  const saveButton = () => outlet.querySelector<HTMLButtonElement>('.topbar button')!;
+  const notice = () => outlet.querySelector('.notice')!.textContent;
+  const pressSave = (target: EventTarget) =>
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }));
+  let cleanup: () => void;
+
+  beforeEach(async () => {
+    document.body.replaceChildren(outlet); // an iframe only has a document once attached
+    URL.createObjectURL = vi.fn(() => 'about:blank'); // jsdom can't load blobs into frames
+    vi.spyOn(apiClient, 'getSession').mockResolvedValue({
+      session_id: 's1',
+      original_url: 'https://example.com/post',
+      html_snapshot: '<p>hi</p>',
+      annotations: [],
+      created_at: '',
+    });
+    cleanup = renderAnnotate(outlet, 's1');
+    await tick();
+    outlet.querySelector('iframe')!.dispatchEvent(new Event('load'));
+  });
+  afterEach(() => cleanup());
+
+  it('is available only with unsaved changes', async () => {
+    const save = vi.spyOn(apiClient, 'saveAnnotations').mockResolvedValue({ ok: true });
+    pressSave(window);
+    expect(save).not.toHaveBeenCalled();
+    expect(saveButton().disabled).toBe(true);
+
+    edit();
+    expect(saveButton().disabled).toBe(false);
+    saveButton().click();
+    expect(save).toHaveBeenCalledWith('s1', [{ type: 'drawing', canvas: '{}' }]);
+    await tick();
+    expect(notice()).toBe('Saved');
+    expect(saveButton().disabled).toBe(true);
+  });
+
+  it('responds to Ctrl+S inside the snapshot', () => {
+    const save = vi.spyOn(apiClient, 'saveAnnotations').mockResolvedValue({ ok: true });
+    edit();
+    pressSave(outlet.querySelector('iframe')!.contentDocument!);
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the changes and says why when saving fails', async () => {
+    vi.spyOn(apiClient, 'saveAnnotations').mockRejectedValue(new Error('Can’t reach the server'));
+    edit();
+    saveButton().click();
+    await tick();
+    expect(notice()).toBe('Couldn’t save: Can’t reach the server');
+    expect(saveButton().disabled).toBe(false);
+  });
+
+  it('asks before leaving with unsaved changes only', () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const leave = () => {
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+      // Stop jsdom from attempting the navigation, after our own listener has run
+      let prevented = false;
+      outlet.addEventListener('click', (e) => { prevented = e.defaultPrevented; e.preventDefault(); }, { once: true });
+      outlet.querySelector('[aria-label="Home"]')!.dispatchEvent(event);
+      return !prevented;
+    };
+    expect(leave()).toBe(true);
+    expect(confirm).not.toHaveBeenCalled();
+    edit();
+    expect(leave()).toBe(false);
+    const unload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(true);
   });
 });

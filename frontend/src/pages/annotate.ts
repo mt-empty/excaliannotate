@@ -1,12 +1,16 @@
 import { apiClient } from '../services/api';
 import { h, icon } from '../lib/dom';
 import { icons, type IconName } from '../lib/icons';
+import type { GetSessionResponse } from '../services/schemas';
+import { Drawing, STROKE_COLORS, type CanvasTool } from '../annotate/drawing';
+import { Highlights, HIGHLIGHT_COLORS, type HighlightColor } from '../annotate/highlights';
+import { History } from '../annotate/history';
+import { prepareSnapshot, setSnapshotTool, stripCsp } from '../annotate/snapshot';
 
-type Tool = 'read' | 'select' | 'highlight' | 'pen' | 'rect' | 'arrow' | 'erase';
+type Tool = 'read' | 'highlight' | CanvasTool;
 
 const TOOLS: [tool: Tool, label: string][] = [
   ['read', 'Read'],
-  ['select', 'Select'],
   ['highlight', 'Highlight'],
   ['pen', 'Pen'],
   ['rect', 'Box'],
@@ -22,65 +26,182 @@ function iconButton(name: IconName, label: string, cls = 'tool') {
   return b;
 }
 
-function buildToolbar(onTool: (tool: Tool) => void) {
-  const toolButtons = new Map<Tool, HTMLButtonElement>();
-  const group = h('div', { class: 'tool-group', role: 'toolbar', 'aria-label': 'Annotation tools' });
-  for (const [tool, label] of TOOLS) {
-    const b = iconButton(tool, label);
-    b.addEventListener('click', () => onTool(tool));
-    toolButtons.set(tool, b);
-    group.append(b);
-  }
-  const history = h(
-    'div',
-    { class: 'tool-group', role: 'group', 'aria-label': 'History' },
-    iconButton('undo', 'Undo'),
-    iconButton('redo', 'Redo'),
-  );
-  history.querySelectorAll('button').forEach((b) => (b.disabled = true));
-  const toolbar = h('div', { class: 'toolbar' }, group, h('span', { class: 'divider' }), history);
-  return { toolbar, toolButtons };
+function buildSwatches(label: string, colors: Record<string, string>, onPick: (name: string) => void) {
+  const group = h('div', { class: 'tool-group', role: 'group', 'aria-label': label });
+  const buttons = Object.entries(colors).map(([name, color]) => {
+    const b = h('button', { type: 'button', class: 'swatch', title: name, 'aria-label': name });
+    b.style.setProperty('--swatch', color);
+    b.addEventListener('click', () => pick(name));
+    return b;
+  });
+  const pick = (name: string) => {
+    for (const b of buttons) b.setAttribute('aria-pressed', String(b.title === name));
+    onPick(name);
+  };
+  group.append(...buttons);
+  pick(Object.keys(colors)[0]);
+  return group;
 }
 
 export function renderAnnotate(outlet: HTMLElement, sessionId: string): () => void {
   const controller = new AbortController();
+  const { signal } = controller;
   let blobUrl: string | undefined;
+  let tool: Tool = 'read';
+  let highlightColor: HighlightColor = 'yellow';
+  let strokeColor: string = STROKE_COLORS.red;
+  let saving = false;
+  /** The annotation layers, once the snapshot is ready to be annotated. */
+  let layers: { doc: Document; highlights: Highlights; drawing: Drawing } | undefined;
 
+  const history = new History(() => {
+    setNotice(''); // whatever it said was about an earlier state
+    refresh();
+  });
+
+  // --- Top bar ---
   const home = h('a', { href: '/', 'data-link': true, class: 'icon-link', title: 'Home', 'aria-label': 'Home' });
   home.append(icon(icons.home));
   const source = h('a', { class: 'source', target: '_blank', rel: 'noopener noreferrer' }, 'Loading…');
-  const save = h('button', { type: 'button', class: 'primary compact', disabled: true });
-  save.append(icon(icons.save), 'Save');
-
+  const notice = h('span', { class: 'notice', role: 'status' });
+  const saveLabel = h('span', {}, 'Save');
+  const save = h('button', { type: 'button', class: 'primary compact', title: 'Save (Ctrl+S)', disabled: true });
+  save.append(icon(icons.save), saveLabel);
   const topbar = h(
     'header',
     { class: 'topbar' },
     home,
     h('span', { class: 'brand' }, 'Excaliannote'),
     source,
+    notice,
     save,
   );
 
-  const setTool = (tool: Tool) => {
-    page.dataset.tool = tool;
-    for (const [t, b] of toolButtons) b.setAttribute('aria-pressed', String(t === tool));
-  };
-  const { toolbar, toolButtons } = buildToolbar((t) => setTool(t));
+  // --- Toolbar ---
+  const toolButtons = new Map<Tool, HTMLButtonElement>();
+  const tools = h('div', { class: 'tool-group', role: 'toolbar', 'aria-label': 'Annotation tools' });
+  for (const [name, label] of TOOLS) {
+    const b = iconButton(name, label);
+    b.addEventListener('click', () => setTool(name));
+    toolButtons.set(name, b);
+    tools.append(b);
+  }
+  const highlightSwatches = buildSwatches('Highlight colour', HIGHLIGHT_COLORS, (name) => {
+    highlightColor = name as HighlightColor;
+    if (layers) layers.highlights.color = highlightColor;
+  });
+  const strokeSwatches = buildSwatches('Pen colour', STROKE_COLORS, (name) => {
+    strokeColor = STROKE_COLORS[name as keyof typeof STROKE_COLORS];
+    if (layers) layers.drawing.strokeColor = strokeColor;
+  });
+  const undo = iconButton('undo', 'Undo');
+  const redo = iconButton('redo', 'Redo');
+  undo.addEventListener('click', () => history.undo());
+  redo.addEventListener('click', () => history.redo());
+  const toolbar = h(
+    'div',
+    { class: 'toolbar' },
+    tools,
+    highlightSwatches,
+    strokeSwatches,
+    h('span', { class: 'divider' }),
+    h('div', { class: 'tool-group', role: 'group', 'aria-label': 'History' }, undo, redo),
+  );
 
-  const frame = h('iframe', { class: 'snapshot', title: 'Page snapshot' });
+  // `allow-same-origin` without `allow-scripts`: we can reach into the
+  // snapshot, but nothing inside it can run with this app's access.
+  const frame = h('iframe', { class: 'snapshot', title: 'Page snapshot', sandbox: 'allow-same-origin' });
   const status = h('div', { class: 'status', role: 'status' });
   const stage = h('div', { class: 'stage' }, frame, status);
   const page = h('div', { class: 'annotate' }, topbar, stage, toolbar);
   outlet.append(page);
-  setTool('read');
+
+  const setNotice = (message: string, isError = false) => {
+    notice.textContent = message;
+    notice.title = message;
+    notice.classList.toggle('is-error', isError);
+  };
+
+  function refresh() {
+    undo.disabled = !history.canUndo;
+    redo.disabled = !history.canRedo;
+    save.disabled = saving || !history.isDirty;
+    saveLabel.textContent = saving ? 'Saving…' : 'Save';
+  }
+
+  function setTool(next: Tool) {
+    tool = next;
+    page.dataset.tool = tool;
+    for (const [t, b] of toolButtons) b.setAttribute('aria-pressed', String(t === tool));
+    const draws = tool === 'pen' || tool === 'rect' || tool === 'arrow';
+    highlightSwatches.hidden = tool !== 'highlight';
+    strokeSwatches.hidden = !draws;
+    if (!layers) return;
+    setSnapshotTool(layers.doc, tool);
+    layers.drawing.setTool(draws || tool === 'erase' ? (tool as CanvasTool) : null);
+    if (tool === 'highlight') layers.highlights.commitSelection();
+  }
+
+  async function saveAnnotations() {
+    if (!layers || saving || !history.isDirty) return;
+    const annotations = [...layers.highlights.toAnnotations(), ...layers.drawing.toAnnotations()];
+    const position = history.position();
+    saving = true;
+    setNotice('');
+    refresh();
+    try {
+      await apiClient.saveAnnotations(sessionId, annotations);
+      history.markSaved(position);
+      setNotice('Saved');
+    } catch (err) {
+      setNotice(`Couldn’t save: ${err instanceof Error ? err.message : 'unknown error'}`, true);
+    } finally {
+      saving = false;
+      refresh();
+    }
+  }
+  save.addEventListener('click', saveAnnotations);
+
+  // Listens on both documents, since key presses inside the snapshot stay there
+  function onKeyDown(e: KeyboardEvent) {
+    if (e.key === 'Escape') {
+      if (layers?.drawing.cancel()) e.preventDefault();
+      return;
+    }
+    if ((!e.ctrlKey && !e.metaKey) || e.altKey) return;
+    const key = e.key.toLowerCase();
+    if (key === 's') {
+      e.preventDefault();
+      void saveAnnotations();
+    } else if (key === 'z' || (key === 'y' && !e.shiftKey)) {
+      e.preventDefault();
+      layers?.drawing.cancel();
+      if (key === 'y' || e.shiftKey) history.redo();
+      else history.undo();
+    }
+  }
+  window.addEventListener('keydown', onKeyDown, { signal });
+
+  window.addEventListener(
+    'beforeunload',
+    (e) => {
+      if (history.isDirty) e.preventDefault();
+    },
+    { signal },
+  );
+  home.addEventListener('click', (e) => {
+    // Opening Home in another tab doesn't leave this page
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    if (history.isDirty && !confirm('Leave without saving your changes?')) e.preventDefault();
+  });
 
   const showLoading = () => {
     let i = 0;
-    const text = h('p', {}, 'Capturing your snapshot...');
+    const text = h('p', {}, 'Opening your snapshot...');
     status.replaceChildren(h('div', { class: 'spinner', 'aria-hidden': 'true' }), text);
     status.className = 'status';
     const timer = setInterval(() => (text.textContent = LOADING_MESSAGES[i++ % LOADING_MESSAGES.length]), 2500);
-    controller.signal.addEventListener('abort', () => clearInterval(timer));
+    signal.addEventListener('abort', () => clearInterval(timer));
     return () => clearInterval(timer);
   };
 
@@ -95,27 +216,64 @@ export function renderAnnotate(outlet: HTMLElement, sessionId: string): () => vo
     );
   };
 
+  function startAnnotating(session: GetSessionResponse) {
+    const doc = frame.contentDocument;
+    const win = frame.contentWindow as (Window & typeof globalThis) | null;
+    if (!doc || !win) return showError('The snapshot could not be displayed.');
+
+    prepareSnapshot(doc, session.original_url, () => tool === 'read');
+    const highlights = new Highlights(win, history);
+    const drawing = new Drawing(frame, history, (x, y) => highlights.eraseAt(x, y));
+    highlights.color = highlightColor;
+    drawing.strokeColor = strokeColor;
+    layers = { doc, highlights, drawing };
+
+    doc.addEventListener('keydown', onKeyDown);
+    // Wait a tick: a click that clears the selection does so after pointerup
+    doc.addEventListener('pointerup', () =>
+      setTimeout(() => {
+        if (tool === 'highlight' && !signal.aborted) highlights.commitSelection();
+      }),
+    );
+
+    const missing = highlights.load(session.annotations.filter((a) => a.type === 'highlight'));
+    const unreadable = drawing.load(session.annotations.filter((a) => a.type === 'drawing'));
+    const problems = [
+      !highlights.isSupported && 'This browser can’t show highlights.',
+      missing > 0 && `${missing} highlight${missing === 1 ? '' : 's'} couldn’t be found on this page, but will be kept.`,
+      unreadable > 0 && 'A saved drawing couldn’t be read, but will be kept.',
+    ].filter((p) => p !== false);
+    setNotice(problems.join(' '), problems.length > 0);
+
+    setTool(tool);
+    status.className = 'status hidden';
+  }
+
   async function load() {
     const stopLoading = showLoading();
     try {
-      const session = await apiClient.getSession(sessionId, controller.signal);
+      const session = await apiClient.getSession(sessionId, signal);
       stopLoading();
       source.textContent = new URL(session.original_url).hostname;
       source.setAttribute('href', session.original_url);
-      blobUrl = URL.createObjectURL(new Blob([session.html_snapshot], { type: 'text/html' }));
-      frame.addEventListener('load', () => (status.className = 'status hidden'), { once: true });
+      blobUrl = URL.createObjectURL(new Blob([stripCsp(session.html_snapshot)], { type: 'text/html' }));
+      frame.addEventListener('load', () => startAnnotating(session), { once: true, signal });
       frame.src = blobUrl;
     } catch (err) {
       stopLoading();
-      if (controller.signal.aborted) return;
+      if (signal.aborted) return;
       source.textContent = 'Unavailable';
       showError(err instanceof Error ? err.message : 'Something went wrong.');
     }
   }
+
+  refresh();
+  setTool('read');
   void load();
 
   return () => {
     controller.abort();
+    layers?.drawing.destroy();
     if (blobUrl) URL.revokeObjectURL(blobUrl);
   };
 }

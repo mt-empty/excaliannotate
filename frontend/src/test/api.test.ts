@@ -51,6 +51,36 @@ describe('ApiClient.createSession', () => {
   });
 });
 
+describe('ApiClient failures', () => {
+  it('explains a network failure', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
+    await expect(client.saveAnnotations('s', [])).rejects.toThrow('Can’t reach the server');
+  });
+
+  it('allows a capture longer than other requests', async () => {
+    vi.useFakeTimers();
+    try {
+      const signals: AbortSignal[] = [];
+      vi.spyOn(globalThis, 'fetch').mockImplementation((_, init) => {
+        const signal = init!.signal!;
+        signals.push(signal);
+        return new Promise((_, reject) =>
+          signal.addEventListener('abort', () => reject(signal.reason)),
+        );
+      });
+      const capture = client.createSession('https://example.com').catch((e: Error) => e.message);
+      const save = client.saveAnnotations('s', []).catch((e: Error) => e.message);
+      await vi.advanceTimersByTimeAsync(31_000);
+      expect(signals.map((s) => s.aborted)).toEqual([false, true]);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(await capture).toMatch(/too long/);
+      expect(await save).toMatch(/too long/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 // ─── getSession ───────────────────────────────────────────────────────────────
 
 describe('ApiClient.getSession', () => {

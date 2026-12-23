@@ -76,6 +76,10 @@ export class ApiClient {
       if (timeoutController.signal.aborted) {
         throw new Error('The server took too long to respond');
       }
+      if (error instanceof TypeError) {
+        // fetch() reports every network failure this way
+        throw new Error('Can’t reach the server', { cause: error });
+      }
       if (error instanceof Error) {
         throw error;
       }
