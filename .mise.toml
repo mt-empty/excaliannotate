@@ -1,5 +1,5 @@
 [tools]
-rust = "1.92.0"
+rust = "1.94.0"
 node = "24.12.0"
 pnpm = "10.26.2"
 
@@ -34,3 +34,15 @@ run = ["cd backend && cargo clippy -- -D warnings", "cd frontend && pnpm lint"]
 [tasks.fmt]
 description = "Format both backend and frontend"
 run = ["cd backend && cargo fmt", "cd frontend && pnpm exec prettier --write src"]
+
+[tasks.kill]
+description = "Kill any process running on port 3000 (backend/frontend)"
+run = "lsof -ti:3000 | xargs -r kill -9"
+
+[tasks.backend-debug]
+description = "Run backend under lldb for debugging"
+run = ["cd backend && cargo build", "cd backend && rust-lldb -- target/debug/excaliannotate-backend"]
+
+[tasks.frontend-debug]
+description = "Run frontend with Node inspector for debugging"
+run = "cd frontend && node --inspect-brk ./node_modules/vite/bin/vite.js"
