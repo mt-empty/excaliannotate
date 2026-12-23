@@ -9,6 +9,10 @@ pub async fn create_pool(database_url: &str) -> Result<SqlitePool, sqlx::Error> 
     let options = database_url
         .parse::<SqliteConnectOptions>()?
         .create_if_missing(true);
+    // SQLite creates the file but not its folder
+    if let Some(folder) = options.get_filename().parent() {
+        std::fs::create_dir_all(folder)?;
+    }
     SqlitePoolOptions::new()
         .max_connections(5)
         .connect_with(options)
@@ -102,4 +106,24 @@ pub async fn update_annotations(
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn creates_a_missing_database_and_its_folder() {
+        let root = std::env::temp_dir().join(format!("excaliannotate-{}", uuid::Uuid::new_v4()));
+        let file = root.join("data/new.db");
+
+        let pool = create_pool(&format!("sqlite://{}", file.display()))
+            .await
+            .unwrap();
+        init_database(&pool).await.unwrap();
+        assert!(file.exists());
+
+        pool.close().await;
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }

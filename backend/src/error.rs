@@ -7,12 +7,14 @@ use serde_json::json;
 use std::fmt;
 use tracing::error;
 
+use crate::singlefile::SingleFileError;
+
 #[derive(Debug)]
 pub enum AppError {
     Database(String),
     InvalidUrl(String),
     InvalidAnnotations(String),
-    SnapshotCapture(String),
+    SnapshotCapture(SingleFileError),
     NotFound(String),
     Internal(String),
 }
@@ -23,7 +25,7 @@ impl fmt::Display for AppError {
             AppError::Database(msg) => write!(f, "Database error: {}", msg),
             AppError::InvalidUrl(msg) => write!(f, "Invalid URL: {}", msg),
             AppError::InvalidAnnotations(msg) => write!(f, "{}", msg),
-            AppError::SnapshotCapture(msg) => write!(f, "Snapshot capture failed: {}", msg),
+            AppError::SnapshotCapture(e) => write!(f, "Snapshot capture failed: {}", e),
             AppError::NotFound(msg) => write!(f, "Not found: {}", msg),
             AppError::Internal(msg) => write!(f, "Internal error: {}", msg),
         }
@@ -45,12 +47,24 @@ impl IntoResponse for AppError {
             AppError::InvalidUrl(msg) | AppError::InvalidAnnotations(msg) => {
                 (StatusCode::BAD_REQUEST, msg)
             }
-            AppError::SnapshotCapture(msg) => {
-                error!("Snapshot capture error: {}", msg);
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "Internal server error".to_string(),
-                )
+            AppError::SnapshotCapture(e) => {
+                // The log gets the details; Docker's output isn't for users
+                error!("Snapshot capture error: {}", e);
+                let (status, message) = match e {
+                    SingleFileError::Timeout => (
+                        StatusCode::GATEWAY_TIMEOUT,
+                        "The page took too long to capture. Try again, or try another page.",
+                    ),
+                    SingleFileError::OutputTooLarge => (
+                        StatusCode::UNPROCESSABLE_ENTITY,
+                        "The page is too large to capture.",
+                    ),
+                    SingleFileError::CommandFailed(_) | SingleFileError::InvalidOutput(_) => (
+                        StatusCode::BAD_GATEWAY,
+                        "The page couldn’t be captured. Check the address, and that Docker is running.",
+                    ),
+                };
+                (status, message.to_string())
             }
             AppError::NotFound(msg) => (StatusCode::NOT_FOUND, msg),
             AppError::Internal(msg) => {
@@ -77,8 +91,34 @@ impl From<sqlx::Error> for AppError {
     }
 }
 
-impl From<crate::singlefile::SingleFileError> for AppError {
-    fn from(err: crate::singlefile::SingleFileError) -> Self {
-        AppError::SnapshotCapture(err.to_string())
+impl From<SingleFileError> for AppError {
+    fn from(err: SingleFileError) -> Self {
+        AppError::SnapshotCapture(err)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use http_body_util::BodyExt;
+
+    #[tokio::test]
+    async fn capture_errors_explain_themselves_without_leaking_details() {
+        for (error, status, text) in [
+            (SingleFileError::Timeout, 504, "too long"),
+            (SingleFileError::OutputTooLarge, 422, "too large"),
+            (
+                SingleFileError::CommandFailed("secret docker output".to_string()),
+                502,
+                "Docker is running",
+            ),
+        ] {
+            let response = AppError::from(error).into_response();
+            assert_eq!(response.status(), status);
+            let body = response.into_body().collect().await.unwrap().to_bytes();
+            let body = String::from_utf8(body.to_vec()).unwrap();
+            assert!(body.contains(text), "{body}");
+            assert!(!body.contains("secret"), "{body}");
+        }
     }
 }

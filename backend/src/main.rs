@@ -15,6 +15,7 @@ use axum::{
     Json, Router,
 };
 use serde::{Deserialize, Serialize};
+use sqlx::SqlitePool;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Instant;
@@ -101,6 +102,91 @@ async fn test_snapshot_handler(
     }
 }
 
+fn build_app(
+    pool: SqlitePool,
+    runner: Arc<SingleFileRunner>,
+    cors_allowed_origins: Option<&[String]>,
+) -> Router {
+    // Use an explicit CORS allowlist when configured, otherwise fall back to
+    // allow-any (development only).
+    let cors = CorsLayer::new().allow_methods(Any).allow_headers(Any);
+    let cors = match cors_allowed_origins {
+        Some(origins) => {
+            let allowed: Vec<HeaderValue> = origins.iter().filter_map(|o| o.parse().ok()).collect();
+            cors.allow_origin(allowed)
+        }
+        None => cors.allow_origin(Any),
+    };
+
+    #[cfg(feature = "devtools")]
+    let devtools = devtools_router(pool.clone());
+
+    let app = Router::new()
+        .route("/health", get(api::health::health_handler))
+        .route("/test-snapshot", get(test_snapshot_handler))
+        .route(
+            "/api/sessions/from-url",
+            post(api::sessions::create_session_handler),
+        )
+        .route(
+            "/api/sessions/{id}",
+            get(api::sessions::get_session_handler),
+        )
+        .route(
+            "/api/sessions/{id}/annotations",
+            post(api::sessions::save_annotations_handler),
+        )
+        .with_state(pool)
+        .layer(cors);
+
+    // Merged after the CORS layer so that it doesn't apply: the browser lists
+    // every session, and other websites must not be able to read that.
+    #[cfg(feature = "devtools")]
+    let app = app.merge(devtools);
+
+    app.layer(middleware::from_fn(timing_middleware))
+        .layer(axum::Extension(runner))
+}
+
+/// Read-only database browser at `/__ashurbanipal`. It has no login.
+#[cfg(feature = "devtools")]
+fn devtools_router(pool: SqlitePool) -> Router {
+    let config = ashurbanipal_axum::Config::from_toml(
+        &std::fs::read_to_string("ashurbanipal.toml").expect("failed to read ashurbanipal.toml"),
+    )
+    .expect("invalid ashurbanipal config");
+    ashurbanipal_axum::router(
+        config,
+        vec![(
+            "primary".to_string(),
+            ashurbanipal_axum::SqliteSource::new(pool),
+        )],
+    )
+    .layer(middleware::from_fn(require_local_host))
+}
+
+/// Only answer requests addressed to an IP or `localhost`. A website can point
+/// its own domain at this machine to get around the browser's same-origin
+/// rules (DNS rebinding), but the request still carries that domain.
+#[cfg(feature = "devtools")]
+async fn require_local_host(req: Request<Body>, next: Next) -> Response {
+    let host = req
+        .headers()
+        .get(axum::http::header::HOST)
+        .and_then(|h| h.to_str().ok())
+        .and_then(|h| url::Url::parse(&format!("http://{h}")).ok());
+    let is_local = match host.as_ref().and_then(|u| u.host()) {
+        Some(url::Host::Domain(name)) => name == "localhost",
+        Some(_) => true,
+        None => false,
+    };
+    if is_local {
+        next.run(req).await
+    } else {
+        StatusCode::FORBIDDEN.into_response()
+    }
+}
+
 #[tokio::main]
 async fn main() {
     // Initialize tracing
@@ -130,71 +216,13 @@ async fn main() {
 
     info!("Database initialized");
 
-    #[cfg(feature = "devtools")]
-    let ashurbanipal_router = {
-        let ashurbanipal_config = ashurbanipal_axum::Config::from_toml(
-            &std::fs::read_to_string("ashurbanipal.toml")
-                .expect("failed to read ashurbanipal.toml"),
-        )
-        .expect("invalid ashurbanipal config");
-        ashurbanipal_axum::router(
-            ashurbanipal_config,
-            vec![(
-                "primary".to_string(),
-                ashurbanipal_axum::SqliteSource::new(pool.clone()),
-            )],
-        )
-    };
-
     let runner = Arc::new(SingleFileRunner::new(
         config.singlefile_image.clone(),
         config.singlefile_timeout_secs,
         config.max_snapshot_size_mb,
     ));
 
-    // Build CORS layer: use an explicit allowlist when configured, otherwise
-    // fall back to allow-any (development only).
-    let cors = if let Some(origins) = &config.cors_allowed_origins {
-        let allowed: Vec<HeaderValue> = origins.iter().filter_map(|o| o.parse().ok()).collect();
-        CorsLayer::new()
-            .allow_origin(allowed)
-            .allow_methods(Any)
-            .allow_headers(Any)
-    } else {
-        CorsLayer::new()
-            .allow_origin(Any)
-            .allow_methods(Any)
-            .allow_headers(Any)
-    };
-
-    // Build router. Our own routes need `State<SqlitePool>`, but ashurbanipal
-    // bakes its state in internally and hands back a state-erased `Router`
-    // (`Router<()>`) — so our side has to shed its state via `with_state`
-    // before the two can `.merge()` (axum requires matching state types).
-    let api_router = Router::new()
-        .route("/health", get(api::health::health_handler))
-        .route("/test-snapshot", get(test_snapshot_handler))
-        .route(
-            "/api/sessions/from-url",
-            post(api::sessions::create_session_handler),
-        )
-        .route(
-            "/api/sessions/{id}",
-            get(api::sessions::get_session_handler),
-        )
-        .route(
-            "/api/sessions/{id}/annotations",
-            post(api::sessions::save_annotations_handler),
-        )
-        .with_state(pool);
-
-    #[cfg(feature = "devtools")]
-    let api_router = api_router.merge(ashurbanipal_router);
-
-    let app = api_router
-        .layer(middleware::from_fn(timing_middleware))
-        .layer(axum::Extension(runner))
-        .layer(cors);
+    let app = build_app(pool, runner, config.cors_allowed_origins.as_deref());
 
     let addr: SocketAddr = config.bind_address.parse().expect("Invalid BIND_ADDRESS");
     info!("Starting server on {}", addr);
@@ -204,4 +232,54 @@ async fn main() {
         .expect("Failed to bind to address");
 
     axum::serve(listener, app).await.expect("Server failed");
+}
+
+#[cfg(all(test, feature = "devtools"))]
+mod tests {
+    use super::*;
+    use tower::ServiceExt;
+
+    async fn get_as_other_site(path: &str, host: &str) -> Response {
+        let pool = db::create_pool("sqlite::memory:").await.unwrap();
+        db::init_database(&pool).await.unwrap();
+        let runner = Arc::new(SingleFileRunner::new("unused".to_string(), 1, 1));
+        build_app(pool, runner, None)
+            .oneshot(
+                Request::builder()
+                    .uri(path)
+                    .header("host", host)
+                    .header("origin", "https://evil.example")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap()
+    }
+
+    const TABLES: &str = "/__ashurbanipal/api/tables";
+    const ALLOW_ORIGIN: &str = "access-control-allow-origin";
+
+    #[tokio::test]
+    async fn database_browser_is_not_readable_by_other_sites() {
+        let response = get_as_other_site(TABLES, "localhost:3000").await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert!(!response.headers().contains_key(ALLOW_ORIGIN));
+
+        // The app's own API still allows any origin in development
+        let response = get_as_other_site("/health", "localhost:3000").await;
+        assert!(response.headers().contains_key(ALLOW_ORIGIN));
+    }
+
+    #[tokio::test]
+    async fn database_browser_rejects_rebound_domains() {
+        for (host, expected) in [
+            ("172.17.0.3:3000", StatusCode::OK),
+            ("[::1]:3000", StatusCode::OK),
+            ("evil.example:3000", StatusCode::FORBIDDEN),
+            ("localhost.evil.example", StatusCode::FORBIDDEN),
+        ] {
+            let response = get_as_other_site(TABLES, host).await;
+            assert_eq!(response.status(), expected, "host {host}");
+        }
+    }
 }
