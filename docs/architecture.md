@@ -1,63 +1,35 @@
 # Architecture
 
-## Technology Stack
+Excaliannote lets you annotate a web page snapshot with highlights, drawings and notes.
 
-### Backend
-- **Framework**: Axum (async web framework built on tokio)
-- **Database**: SQLite with `sqlx` (async SQL toolkit)
-- **Config**: `dotenvy` for environment variable management
-- **SingleFile**: `capsulecode/singlefile:latest` Docker image
+## How it fits together
 
-### Frontend
-- **Framework**: React + TypeScript
-- **Build Tool**: Vite
-- **Styling**: Tailwind CSS
-- **HTTP Client**: fetch API
+1. The user submits a URL.
+2. The backend validates it (public addresses only), captures a self-contained HTML snapshot with SingleFile, and stores it as a session.
+3. The frontend loads the snapshot in an iframe and layers annotation tools over it.
+4. Annotations are saved back to the session and can be reopened from its link.
 
-### Infrastructure
-- **Containerization**: Docker + Docker Compose
-- **Development**: Docker-in-Docker access for SingleFile integration
+## Components
 
-## Deployment Model
+- **Backend** — Rust web service with SQLite storage. Owns sessions, snapshot capture, and URL safety checks.
+- **Frontend** — TypeScript single-page app with no UI framework. Owns the annotation experience.
+- **Snapshot engine** — SingleFile, run in an isolated container.
 
-Single docker-compose setup:
-- Backend service (Rust binary)
-- Mounts Docker socket to call SingleFile containers
-- SQLite database as mounted volume
-- Frontend served statically by backend (production) or Vite dev server (development)
+## Annotation model
 
-## Environment Configuration
+- **Highlights** are stored as text quotes (the selected text plus surrounding context), so they survive small changes to the page.
+- **Drawings** are stored as a single serialized canvas covering the whole document.
 
-Backend uses environment variables:
-- `DATABASE_URL` - SQLite connection string (default: `sqlite://data/annotator.db`)
-- `BIND_ADDRESS` - Server bind address (default: `0.0.0.0:3000`)
-- `SINGLEFILE_IMAGE` - Docker image for SingleFile (default: `capsulecode/singlefile:latest`)
-- `SINGLEFILE_TIMEOUT_SECS` - Timeout for SingleFile operations (default: `30`)
-- `MAX_SNAPSHOT_SIZE_MB` - Max HTML snapshot size (default: `50`)
+## Principles
 
-## API Endpoints
+- Canvas-first, chrome-last.
+- Tools are explicit modes; nothing changes mode implicitly.
+- Every action is undoable.
+- Local-first: drafts survive refreshes and crashes.
+- Single-user and simple. No realtime collaboration or accounts.
 
-### Core Endpoints
-- `GET /health` - Health check
-- `POST /api/sessions/from-url` - Create session from URL
-- `GET /api/sessions/:id` - Retrieve session with snapshot and annotations
-- `POST /api/sessions/:id/annotations` - Save annotations
+## Security
 
-## Database Schema
-
-```sql
-CREATE TABLE sessions (
-  id TEXT PRIMARY KEY,
-  original_url TEXT NOT NULL,
-  html_snapshot TEXT NOT NULL,
-  annotations_json TEXT NOT NULL DEFAULT '[]',
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-```
-
-## Security Considerations
-
-- SSRF protection: URL validation blocks private IP ranges, localhost, metadata endpoints
-- Docker isolation: SingleFile runs in isolated container
-- Rate limiting: Per-IP limits on session creation (future)
-- Size limits: Max snapshot size to prevent storage abuse
+- User-supplied URLs are checked to block local and private network targets.
+- Snapshots run in a throwaway container and are size- and time-limited.
+- CORS is restricted to configured origins in production.

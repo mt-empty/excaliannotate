@@ -1,24 +1,13 @@
 ---
 id: STORY-113
-title: Core hook/component coverage and end-to-end workflow test
-phase: F
+title: Core workflow test coverage
 status: open
-spec:
-branch: story/113-core-test-coverage-and-e2e
 ---
 
 ## Goal
-Lock core UX quality with unit tests for interaction primitives and a full happy-path E2E flow.
+Core behavior is protected by automated tests.
 
 ## Acceptance Criteria
-- [ ] Hook tests cover tool-state (`useDrawingTools`) and highlight (`useHighlightTools`) edge cases
-- [ ] Component tests cover the toolbar's mode-switching and save-status interactions
-- [ ] E2E test covers load, annotate (draw + highlight), save, reload, and verify persistence
-- [ ] Tests run successfully through project quality gate scripts
-- [ ] No existing frontend tests regress
-
-## Out of Scope
-- Exhaustive visual regression snapshots for all tool combinations
-
-## Notes
-- Align this story with quality-gate agent expectations and scripts
+- [ ] Tool and highlight behavior has unit coverage
+- [ ] A happy-path end-to-end test covers load, annotate, save, reload and verify
+- [ ] Tests run as part of the standard quality gate
