@@ -17,7 +17,7 @@ tower-http = { version = "0.6", features = ["cors", "trace"] }
 url = "2"
 chrono = "0.4"
 
-ashurbanipal-axum = { version = "=0.12.0", features = ["sqlite"], optional = true }
+ashurbanipal-axum = { version = "=0.18.0", default-features = false, features = ["sqlite"], optional = true }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
