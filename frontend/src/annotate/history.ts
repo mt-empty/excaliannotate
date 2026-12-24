@@ -20,7 +20,8 @@ export function compose(commands: Command[]): Command {
 export class History {
   private done: Command[] = [];
   private undone: Command[] = [];
-  private saved: Command | undefined = undefined;
+  /** The position the server has, or 'unknown' if a save may or may not have reached it. */
+  private saved: Command | undefined | 'unknown' = undefined;
   private onChange: () => void;
 
   constructor(onChange: () => void = () => {}) {
@@ -62,9 +63,18 @@ export class History {
     this.onChange();
   }
 
-  /** Marks the current state. Take it before saving, as edits can land during the request. */
-  position(): Command | undefined {
+  private position(): Command | undefined {
     return this.done.at(-1);
+  }
+
+  /**
+   * Call before sending the current state, and pass the result to `markSaved` once the server
+   * confirms it. Until then everything counts as unsaved: a failed request may still have been stored.
+   */
+  startSaving(): Command | undefined {
+    const position = this.position();
+    this.saved = 'unknown';
+    return position;
   }
 
   markSaved(position: Command | undefined) {

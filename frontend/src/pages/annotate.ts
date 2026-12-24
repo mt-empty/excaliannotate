@@ -183,7 +183,7 @@ export function renderAnnotate(outlet: HTMLElement, sessionId: string): () => vo
   async function saveAnnotations() {
     if (!layers || saving || !history.isDirty) return;
     const annotations = [...layers.highlights.toAnnotations(), ...layers.drawing.toAnnotations()];
-    const position = history.position();
+    const position = history.startSaving();
     saving = true;
     setNotice('');
     refresh();

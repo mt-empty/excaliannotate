@@ -40,7 +40,7 @@ describe('History', () => {
     const history = new History();
     expect(history.isDirty).toBe(false);
     history.push(append(list, 'a'));
-    history.markSaved(history.position());
+    history.markSaved(history.startSaving());
     expect(history.isDirty).toBe(false);
     history.undo();
     expect(history.isDirty).toBe(true);
@@ -52,11 +52,21 @@ describe('History', () => {
     const list: string[] = [];
     const history = new History();
     history.push(append(list, 'a'));
-    const saving = history.position();
+    const saving = history.startSaving();
     history.push(append(list, 'b'));
     history.markSaved(saving);
     expect(history.isDirty).toBe(true);
     history.undo();
+    expect(history.isDirty).toBe(false);
+  });
+
+  it('stays dirty after a save that was never confirmed, even when undone', () => {
+    const history = new History();
+    history.push(append([], 'a'));
+    history.startSaving();
+    history.undo();
+    expect(history.isDirty).toBe(true);
+    history.markSaved(history.startSaving());
     expect(history.isDirty).toBe(false);
   });
 

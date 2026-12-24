@@ -53,7 +53,7 @@ A capture that times out, grows too large, or is abandoned by the user has its c
 
 **Some pages scroll inside a panel** rather than as a whole. A shape started on a scrolling panel at least half the height of the view is tied to that panel and moves with it. Shapes over smaller ones, such as code samples, stay with the page.
 
-**Every edit is a command** that has already been applied and knows how to undo itself. The page has unsaved changes whenever the latest command isn't the one that was latest at the last save.
+**Every edit is a command** that has already been applied and knows how to undo itself. The page has unsaved changes whenever the latest command isn't the one that was latest at the last save. From sending a save until the server confirms one, everything counts as unsaved, because a request that seems to fail may still have been stored.
 
 ## Saved annotations
 
