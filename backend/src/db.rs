@@ -1,11 +1,21 @@
 use crate::error::AppError;
 use crate::models::Session;
-use sqlx::{sqlite::SqlitePoolOptions, Row, SqlitePool};
+use sqlx::{
+    sqlite::{SqliteConnectOptions, SqlitePoolOptions},
+    Row, SqlitePool,
+};
 
 pub async fn create_pool(database_url: &str) -> Result<SqlitePool, sqlx::Error> {
+    let options = database_url
+        .parse::<SqliteConnectOptions>()?
+        .create_if_missing(true);
+    // SQLite creates the file but not its folder
+    if let Some(folder) = options.get_filename().parent() {
+        std::fs::create_dir_all(folder)?;
+    }
     SqlitePoolOptions::new()
         .max_connections(5)
-        .connect(database_url)
+        .connect_with(options)
         .await
 }
 
@@ -27,17 +37,22 @@ pub async fn init_database(pool: &SqlitePool) -> Result<(), sqlx::Error> {
     Ok(())
 }
 
-pub async fn create_session(pool: &SqlitePool, session: &Session) -> Result<(), AppError> {
+/// Store a new session, without annotations.
+pub async fn create_session(
+    pool: &SqlitePool,
+    id: &str,
+    original_url: &str,
+    html_snapshot: &str,
+) -> Result<(), AppError> {
     sqlx::query(
         r#"
-        INSERT INTO sessions (id, original_url, html_snapshot, annotations_json)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO sessions (id, original_url, html_snapshot)
+        VALUES (?, ?, ?)
         "#,
     )
-    .bind(&session.id)
-    .bind(&session.original_url)
-    .bind(&session.html_snapshot)
-    .bind(&session.annotations_json)
+    .bind(id)
+    .bind(original_url)
+    .bind(html_snapshot)
     .execute(pool)
     .await?;
 
@@ -96,4 +111,24 @@ pub async fn update_annotations(
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn creates_a_missing_database_and_its_folder() {
+        let root = std::env::temp_dir().join(format!("excaliannotate-{}", uuid::Uuid::new_v4()));
+        let file = root.join("data/new.db");
+
+        let pool = create_pool(&format!("sqlite://{}", file.display()))
+            .await
+            .unwrap();
+        init_database(&pool).await.unwrap();
+        assert!(file.exists());
+
+        pool.close().await;
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }

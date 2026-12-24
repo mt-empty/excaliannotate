@@ -1,17 +1,17 @@
-import { defineConfig } from 'vitest/config'
-import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vitest/config';
 
-// https://vite.dev/config/
 export default defineConfig({
   test: {
+    include: ['src/**/*.test.ts'],
     environment: 'jsdom',
-    globals: true,
-    setupFiles: ['./src/test/setup.ts'],
   },
-  plugins: [react()],
   server: {
     host: true,
     port: 5173,
+    // The browser only needs to reach this server; it passes API calls on
+    proxy: {
+      '/api': process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:3000',
+    },
     hmr: {
       clientPort: 5173,
     },
@@ -19,4 +19,4 @@ export default defineConfig({
       usePolling: true,
     },
   },
-})
+});

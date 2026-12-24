@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../services/api';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -49,6 +49,60 @@ describe('ApiClient.createSession', () => {
     mockFetch({ wrong_field: 'oops' });
     await expect(client.createSession('https://example.com')).rejects.toThrow();
   });
+});
+
+describe('ApiClient failures', () => {
+  it('explains a network failure', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
+    await expect(client.saveAnnotations('s', [])).rejects.toThrow('Can’t reach the server');
+  });
+
+  it('allows a capture longer than other requests', async () => {
+    vi.useFakeTimers();
+    try {
+      const signals: AbortSignal[] = [];
+      vi.spyOn(globalThis, 'fetch').mockImplementation((_, init) => {
+        const signal = init!.signal!;
+        signals.push(signal);
+        return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
+      });
+      const capture = client.createSession('https://example.com').catch((e: Error) => e.message);
+      const save = client.saveAnnotations('s', []).catch((e: Error) => e.message);
+      await vi.advanceTimersByTimeAsync(31_000);
+      expect(signals.map((s) => s.aborted)).toEqual([false, true]);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(await capture).toMatch(/too long/);
+      expect(await save).toMatch(/too long/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+it('does not cut off a large response that is still downloading', async () => {
+  vi.useFakeTimers();
+  try {
+    const session = {
+      session_id: 's',
+      original_url: 'https://example.com',
+      html_snapshot: '',
+      annotations: [],
+      created_at: '',
+    };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_, init) => {
+      const json = () =>
+        new Promise((resolve, reject) => {
+          init!.signal!.addEventListener('abort', () => reject(new Error('aborted')));
+          setTimeout(() => resolve(session), 120_000);
+        });
+      return { ok: true, json } as Response;
+    });
+    const opened = client.getSession('s');
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect((await opened).session_id).toBe('s');
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 // ─── getSession ───────────────────────────────────────────────────────────────

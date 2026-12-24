@@ -8,13 +8,16 @@ services:
     volumes:
       - ./data:/app/data
       - /var/run/docker.sock:/var/run/docker.sock
+      - captures:/run/captures
     environment:
       - DATABASE_URL=sqlite:///app/data/excaliannotate.db
       - BIND_ADDRESS=0.0.0.0:3000
-      - SINGLEFILE_IMAGE=capsulecode/singlefile:latest
+      # Captures have no network, only a socket to the backend in this volume
+      - CAPTURE_DIR=/run/captures
+      - CAPTURE_VOLUME=excaliannotate-captures
       - SINGLEFILE_TIMEOUT_SECS=30
       - MAX_SNAPSHOT_SIZE_MB=50
-      - RUST_LOG=excaliannote_backend=debug,tower_http=debug
+      - RUST_LOG=excaliannotate_backend=debug,tower_http=debug
     restart: unless-stopped
     networks:
       - excaliannotate
@@ -24,4 +27,6 @@ networks:
     driver: bridge
 
 volumes:
+  captures:
+    name: excaliannotate-captures
   data:

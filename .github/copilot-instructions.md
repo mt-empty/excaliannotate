@@ -2,12 +2,11 @@
 
 ## Quick Reference
 
-**Build**: `cargo build` | **Run**: `cargo run` | **Test**: `cargo test`
-**Format**: `cargo fmt` | **Lint**: `cargo clippy -- -D warnings`
+**Run**: `mise run dev` | **Test**: `mise run test` | **Lint**: `mise run lint` | **Build**: `mise run build`
 
 ## Project Overview
 
-A Rust application
+A web app for annotating snapshots of web pages. Rust (Axum, SQLite) backend and plain TypeScript frontend. See `docs/architecture.md`.
 
 ---
 
@@ -24,14 +23,5 @@ All work is tracked in `stories/open/`. Before implementing anything:
 
 Before marking any work complete, verify **every** acceptance criterion in the active story file is met.
 - If an AC item cannot be verified by reading the code, flag it as ⚠️ UNTESTABLE — do not assume it is met.
-- Use `@story-review` to produce a formal sign-off report.
-- Use `@quality-gate` to verify build, lint, and tests pass before merging.
-
-## Available Workflow Agents / Prompts
-
-| Name | Purpose |
-|------|---------|
-| `story-kickoff` | Plan work for a story before writing code |
-| `story-review` | Sign-off report: AC coverage + scope creep check |
-| `quality-gate` | Build + lint + test gate before merging |
-| `close-story` | Move story to done/, tick ROADMAP checkbox |
+- Build, lint and tests must pass before merging.
+- When a story is finished, move it to `stories/done/` and update `docs/roadmap.md`.

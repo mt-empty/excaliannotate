@@ -18,16 +18,26 @@ export const DrawingAnnotationSchema = z.object({
   canvas: z.string(),
 });
 
-export const AnnotationSchema = z.discriminatedUnion('type', [
-  HighlightAnnotationSchema,
-  DrawingAnnotationSchema,
-]);
+export const AnnotationSchema = z.discriminatedUnion('type', [HighlightAnnotationSchema, DrawingAnnotationSchema]);
+
+/** The earliest highlights were saved with only their text. Fill in the rest so they still open. */
+function upgradeHighlight(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null) return value;
+  const { type, text } = value as Record<string, unknown>;
+  if (type !== 'highlight' || typeof text !== 'string') return value;
+  if ('color' in value || 'selector' in value) return value;
+  return {
+    ...value,
+    color: 'yellow',
+    selector: { exact: text, prefix: '', suffix: '', blockSelector: 'body' },
+  };
+}
 
 export const GetSessionResponseSchema = z.object({
   session_id: z.string(),
   original_url: z.string(),
   html_snapshot: z.string(),
-  annotations: z.array(AnnotationSchema),
+  annotations: z.array(z.preprocess(upgradeHighlight, AnnotationSchema)),
   created_at: z.string(),
 });
 

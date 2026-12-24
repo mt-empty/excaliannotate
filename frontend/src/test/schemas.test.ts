@@ -1,10 +1,10 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
-  HighlightAnnotationSchema,
-  DrawingAnnotationSchema,
   AnnotationSchema,
-  GetSessionResponseSchema,
   CreateSessionResponseSchema,
+  DrawingAnnotationSchema,
+  GetSessionResponseSchema,
+  HighlightAnnotationSchema,
   SaveAnnotationsResponseSchema,
 } from '../services/schemas';
 
@@ -44,9 +44,7 @@ describe('HighlightAnnotationSchema', () => {
   });
 
   it('rejects wrong type discriminant', () => {
-    expect(() =>
-      HighlightAnnotationSchema.parse({ ...validHighlight, type: 'drawing' }),
-    ).toThrow();
+    expect(() => HighlightAnnotationSchema.parse({ ...validHighlight, type: 'drawing' })).toThrow();
   });
 
   it('rejects missing selector fields', () => {
@@ -119,6 +117,26 @@ describe('GetSessionResponseSchema', () => {
         annotations: [{ type: 'bogus' }],
       }),
     ).toThrow();
+  });
+});
+
+describe('highlights saved by the first version', () => {
+  const parse = (annotation: object) =>
+    GetSessionResponseSchema.parse({ ...validSession, annotations: [annotation] }).annotations[0];
+
+  it('fills in a colour and a text-only selector', () => {
+    expect(parse({ type: 'highlight', id: 'h1', text: 'hello' })).toEqual({
+      type: 'highlight',
+      id: 'h1',
+      text: 'hello',
+      color: 'yellow',
+      selector: { exact: 'hello', prefix: '', suffix: '', blockSelector: 'body' },
+    });
+  });
+
+  it('leaves complete highlights alone and still rejects damaged ones', () => {
+    expect(parse(validHighlight)).toEqual(validHighlight);
+    expect(() => parse({ type: 'highlight', id: 'h1', text: 'x', color: 'pink' })).toThrow();
   });
 });
 

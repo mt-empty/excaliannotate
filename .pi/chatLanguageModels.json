@@ -1,0 +1,57 @@
+{
+  "providers": {
+    "copilot": {
+      "apiKey": "copilot",
+      "api": "anthropic-messages",
+      "models": [
+        {
+          "id": "claude-sonnet-4.6",
+          "name": "Copilot (Claude Sonnet 4.6)",
+          "reasoning": true,
+          "thinkingLevelMap": {
+            "off": null,
+            "minimal": null,
+            "low": null,
+            "medium": "medium",
+            "high": "high",
+            "xhigh": "xhigh"
+          }
+        }
+      ]
+    },
+    "local-qwen3-coder-next": {
+      "baseUrl": "http://0.0.0.1:8099/v1",
+      "apiKey": "sk-local",
+      "api": "openai-completions",
+      "compat": {
+        "supportsDeveloperRole": false,
+        "supportsReasoningEffort": false
+      },
+      "models": [
+        {
+          "id": "qwen3-local",
+          "name": "Qwen3-local",
+          "contextWindow": 60000,
+          "maxTokens": 4096
+        }
+      ]
+    },
+    "local-qwen3-coder-next-dev-container": {
+      "baseUrl": "http://host.docker.internal:8099/v1",
+      "apiKey": "sk-local",
+      "api": "openai-completions",
+      "compat": {
+        "supportsDeveloperRole": false,
+        "supportsReasoningEffort": false
+      },
+      "models": [
+        {
+          "id": "qwen3-container",
+          "name": "Qwen3-container",
+          "contextWindow": 60000,
+          "maxTokens": 4096
+        }
+      ]
+    }
+  }
+}
