@@ -87,7 +87,10 @@ run = [
 description = "Run the capture tests (needs Docker)"
 dir = "backend"
 # Pulled first: the tests' own time limits don't allow for a download
-run = ["docker pull --quiet capsulecode/singlefile:latest", "cargo test --locked -- --ignored"]
+run = [
+    "docker pull --quiet \"$(grep -o 'capsulecode/singlefile@sha256:[0-9a-f]*' src/config.rs)\"",
+    "cargo test --locked -- --ignored",
+]
 
 [tasks."backend:audit"]
 description = "Check Cargo.lock against the RustSec advisories"

@@ -1,6 +1,11 @@
 use std::env;
 use std::path::PathBuf;
 
+/// SingleFile 2.0.83. Captures through the proxy in `egress` time out with
+/// 2.39.0, so run `mise run backend:test-captures` when changing this.
+pub const DEFAULT_SINGLEFILE_IMAGE: &str =
+    "capsulecode/singlefile@sha256:3858ee17201de2789a037984354f6cc5a11b504b7eaa0426b776ba89741441ca";
+
 #[derive(Debug, Clone)]
 #[allow(dead_code)]
 pub struct Config {
@@ -34,7 +39,7 @@ impl Config {
                 .unwrap_or_else(|_| "sqlite://data/excaliannotate.db".to_string()),
             bind_address: env::var("BIND_ADDRESS").unwrap_or_else(|_| "0.0.0.0:3000".to_string()),
             singlefile_image: env::var("SINGLEFILE_IMAGE")
-                .unwrap_or_else(|_| "capsulecode/singlefile:latest".to_string()),
+                .unwrap_or_else(|_| DEFAULT_SINGLEFILE_IMAGE.to_string()),
             capture_volume: env::var("CAPTURE_VOLUME")
                 .unwrap_or_else(|_| capture_dir.display().to_string()),
             capture_dir,

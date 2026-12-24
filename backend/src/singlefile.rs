@@ -165,6 +165,7 @@ async fn remove_container(name: String) {
 #[cfg(test)]
 mod docker_tests {
     use super::*;
+    use crate::config::DEFAULT_SINGLEFILE_IMAGE;
     use crate::egress::{is_public, start_proxy, Policy};
     use axum::{
         response::{Html, IntoResponse, Redirect},
@@ -211,7 +212,7 @@ mod docker_tests {
         let dir = std::env::temp_dir().join(format!("capture-test-{}", uuid::Uuid::new_v4()));
         start_proxy(&dir, policy).await.unwrap();
         SingleFileRunner {
-            docker_image: "capsulecode/singlefile:latest".to_string(),
+            docker_image: DEFAULT_SINGLEFILE_IMAGE.to_string(),
             capture_volume: dir.display().to_string(),
             timeout: Duration::from_secs(timeout_secs),
             max_size_bytes: 1024 * 1024,
@@ -299,7 +300,7 @@ mod docker_tests {
         let name = container.name.clone();
         let started = Command::new("docker")
             .args(["run", "--rm", "--detach", "--name", &name])
-            .args(["--entrypoint", "sleep", "capsulecode/singlefile", "60"])
+            .args(["--entrypoint", "sleep", DEFAULT_SINGLEFILE_IMAGE, "60"])
             .status()
             .await
             .unwrap();

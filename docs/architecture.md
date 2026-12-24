@@ -64,6 +64,7 @@ Two older formats still load: highlights with only `id` and `text`, and drawings
 
 ## Known limits
 
+- **SingleFile version:** the image is pinned to 2.0.83. Captures through the proxy time out with 2.39.0.
 - **Captures:** if the backend itself is killed during a capture, that container runs until SingleFile finishes or gives up. The proxy needs Unix sockets shared with Docker, which was only tested on Linux.
 - **Access:** anyone who can reach the backend can use it, including the database browser in development builds. Set `CORS_ALLOWED_ORIGINS` outside development, and don't expose it publicly: there is no login.
 - **Page width:** drawings don't follow text when a page reflows, so they can shift at a different window width. Highlights always follow their text.

@@ -12,7 +12,6 @@ services:
     environment:
       - DATABASE_URL=sqlite:///app/data/excaliannotate.db
       - BIND_ADDRESS=0.0.0.0:3000
-      - SINGLEFILE_IMAGE=capsulecode/singlefile:latest
       # Captures have no network, only a socket to the backend in this volume
       - CAPTURE_DIR=/run/captures
       - CAPTURE_VOLUME=excaliannotate-captures
