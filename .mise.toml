@@ -1,39 +1,160 @@
 [tools]
-rust = "1.94.0"
+rust = { version = "1.94.0", components = "rustfmt,clippy" }
 node = "24.12.0"
 pnpm = "10.26.2"
+"aqua:zizmorcore/zizmor" = "1"
+"aqua:rustsec/rustsec/cargo-audit" = "0.23"
+
+[settings]
+# mise.lock pins exact versions and checksums; refresh it with `mise lock`
+lockfile = true
 
 [env]
-DATABASE_URL = "sqlite:////workspaces/annotator/backend/data/annotator.db"
+DATABASE_URL = "sqlite://{{config_root}}/backend/data/annotator.db"
 RUST_LOG = "excaliannotate_backend=debug,tower_http=debug"
+
+# Both halves
 
 [tasks.dev]
 description = "Run backend and frontend concurrently"
 depends = ["backend", "frontend"]
 
-[tasks.backend]
-description = "Run the backend dev server"
-run = "cd backend && cargo run"
-
-[tasks.frontend]
-description = "Run the frontend dev server"
-run = "cd frontend && pnpm dev"
+[tasks.check]
+description = "Everything to run before a pull request; CI also runs the production, capture and browser checks"
+depends = ["backend:fmt-check", "lint", "test", "build", "ci:zizmor"]
 
 [tasks.build]
 description = "Build both backend and frontend"
-run = ["cd backend && cargo build", "cd frontend && pnpm build"]
+depends = ["backend:build", "frontend:build"]
 
 [tasks.test]
-description = "Run all tests"
-run = ["cd backend && cargo test", "cd frontend && pnpm test"]
+description = "Run all tests that need neither Docker nor a browser"
+depends = ["backend:test", "frontend:test"]
 
 [tasks.lint]
 description = "Lint both backend and frontend"
-run = ["cd backend && cargo clippy -- -D warnings", "cd frontend && pnpm lint"]
+depends = ["backend:lint", "frontend:lint"]
 
 [tasks.fmt]
 description = "Format both backend and frontend"
-run = ["cd backend && cargo fmt", "cd frontend && pnpm exec prettier --write src"]
+depends = ["backend:fmt", "frontend:fmt"]
+
+[tasks.audit]
+description = "Check locked dependencies for known vulnerabilities (network)"
+depends = ["backend:audit", "frontend:audit"]
+
+# Backend
+
+[tasks.backend]
+description = "Run the backend dev server"
+dir = "backend"
+run = "cargo run"
+
+[tasks."backend:build"]
+description = "Build the backend"
+dir = "backend"
+run = "cargo build --locked"
+
+[tasks."backend:fmt"]
+description = "Format the backend"
+dir = "backend"
+run = "cargo fmt"
+
+[tasks."backend:fmt-check"]
+description = "Check the backend's formatting"
+dir = "backend"
+run = "cargo fmt --check"
+
+[tasks."backend:lint"]
+description = "Run clippy, tests included"
+dir = "backend"
+run = "cargo clippy --locked --all-targets -- -D warnings"
+
+[tasks."backend:test"]
+description = "Run the backend tests; extra arguments pass through"
+dir = "backend"
+run = "cargo test --locked"
+
+[tasks."backend:check-production"]
+description = "Lint and test the backend as the Docker image builds it, without devtools"
+dir = "backend"
+run = [
+    "cargo clippy --locked --all-targets --no-default-features -- -D warnings",
+    "cargo test --locked --no-default-features",
+]
+
+[tasks."backend:test-captures"]
+description = "Run the capture tests (needs Docker)"
+dir = "backend"
+# Pulled first: the tests' own time limits don't allow for a download
+run = ["docker pull --quiet capsulecode/singlefile:latest", "cargo test --locked -- --ignored"]
+
+[tasks."backend:audit"]
+description = "Check Cargo.lock against the RustSec advisories"
+dir = "backend"
+run = "cargo-audit audit"
+
+# Frontend
+
+[tasks."frontend:install"]
+description = "Install the frontend's locked dependencies"
+hide = true
+dir = "frontend"
+run = "pnpm install --frozen-lockfile"
+
+[tasks.frontend]
+description = "Run the frontend dev server"
+dir = "frontend"
+run = "pnpm dev"
+
+[tasks."frontend:build"]
+description = "Type-check and build the frontend"
+dir = "frontend"
+depends = ["frontend:install"]
+run = "pnpm build"
+
+[tasks."frontend:fmt"]
+description = "Format the frontend and apply safe lint fixes"
+dir = "frontend"
+depends = ["frontend:install"]
+run = "pnpm fmt"
+
+[tasks."frontend:lint"]
+description = "Check the frontend's lint and formatting"
+dir = "frontend"
+depends = ["frontend:install"]
+run = "pnpm lint"
+
+[tasks."frontend:test"]
+description = "Run the frontend unit tests"
+dir = "frontend"
+depends = ["frontend:install"]
+run = "pnpm test"
+
+[tasks."frontend:test-browser-install"]
+description = "Install the browser for frontend:test-browser, once"
+dir = "frontend"
+depends = ["frontend:install"]
+run = "pnpm exec playwright install --with-deps chromium"
+
+[tasks."frontend:test-browser"]
+description = "Open a stored session in a real browser"
+dir = "frontend"
+depends = ["backend:build", "frontend:build"]
+run = "pnpm test:browser"
+
+[tasks."frontend:audit"]
+description = "Check pnpm-lock.yaml for high and critical advisories"
+dir = "frontend"
+run = "pnpm audit --audit-level high"
+
+# Workflows
+
+[tasks."ci:zizmor"]
+description = "Security audit of .github/; with GH_TOKEN set it also checks the pinned actions online"
+run = "zizmor .github/"
+
+# Other
 
 [tasks.kill]
 description = "Kill any process running on port 3000 (backend/frontend)"
