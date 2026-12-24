@@ -53,5 +53,8 @@ curl https://mise.run | sh
 # download and install pi
 curl -fsSL https://pi.dev/install.sh | sh
 
+echo "[postCreate] Turning on the git hooks..."
+git config core.hooksPath .githooks
+
 echo "[postCreate] Done."
 
