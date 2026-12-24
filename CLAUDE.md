@@ -12,38 +12,33 @@ All tasks can be run via `mise`:
 
 ```bash
 mise run dev        # backend + frontend concurrently
-mise run backend    # cargo run
-mise run frontend   # pnpm dev (http://localhost:5173)
-mise run build      # cargo build + pnpm build
-mise run test       # cargo test + pnpm test
-mise run lint       # cargo clippy -D warnings + pnpm lint (eslint)
-mise run fmt        # cargo fmt + prettier
+mise run check      # before a pull request: formatting, lint, tests, build, workflow audit
+mise run test       # cargo test + vitest
+mise run lint       # clippy + biome
+mise run fmt        # cargo fmt + biome
+
+mise run backend:check-production       # lint and test without devtools, as the Docker image is built
+mise run backend:test-captures          # capture tests, need Docker
+mise run frontend:test-browser          # one Playwright test; run frontend:test-browser-install once first
+mise run audit                          # known vulnerabilities in locked dependencies
 ```
 
-Or directly:
+`mise tasks` lists the rest. CI runs these same tasks, so change a check in `.mise.toml`, not in the workflow. After editing `[tools]`, run `mise lock`.
+
+To run part of a suite:
 
 ```bash
-# Backend
-cd backend && cargo run
-cd backend && cargo test
-cd backend && cargo test <test_name>     # single test
-cd backend && cargo test -- --ignored    # capture tests, need Docker
-cd backend && cargo clippy -- -D warnings
-
-# Frontend
-cd frontend && pnpm dev
-cd frontend && pnpm test                 # vitest run (one-shot)
-cd frontend && pnpm test:watch           # vitest watch
-cd frontend && pnpm test <filename>      # single file
-cd frontend && pnpm lint
+mise run backend:test <test_name>
+cd frontend && pnpm test <filename>
+cd frontend && pnpm test:watch
 ```
 
 ## Environment
 
 Backend reads from `.env` or environment:
-- `DATABASE_URL` — defaults to `sqlite:////workspaces/annotator/backend/data/annotator.db` (set in `.mise.toml`)
+- `DATABASE_URL` — `.mise.toml` sets it to `backend/data/annotator.db` in this repository
 - `BIND_ADDRESS` — default `0.0.0.0:3000`
-- `SINGLEFILE_IMAGE` — Docker image for snapshot capture
+- `SINGLEFILE_IMAGE` — Docker image for snapshot capture; defaults to the pinned version in `config.rs`
 - `SINGLEFILE_TIMEOUT_SECS`, `MAX_SNAPSHOT_SIZE_MB`
 - `CAPTURE_DIR`, `CAPTURE_VOLUME` — only needed when the backend runs in Docker; see `docker-compose.yml`
 - `CORS_ALLOWED_ORIGINS` — comma-separated; if unset, allows all origins (dev only)
@@ -89,4 +84,8 @@ Things that are easy to break:
 
 Stories live in `stories/open/` (active) and `stories/done/` (finished). Each story defines Acceptance Criteria that scope the work. Branch naming: `story/NNN-short-name`. Only implement what is in the active story's AC.
 
-Frontend tests use Vitest (`frontend/src/test/`). Backend tests use `cargo test`.
+Frontend tests use Vitest (`frontend/src/test/`), plus one Playwright test in `frontend/e2e/`. Backend tests use `cargo test`.
+
+Commit subjects are Conventional Commits: `type(scope): summary`. `.githooks/commit-msg` checks them; run `git config core.hooksPath .githooks` once per clone (the devcontainer does it).
+
+Comments state a constraint the code can't show, in a sentence or two. They describe the code as it is: no history, and no rejected alternatives.

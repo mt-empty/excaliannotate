@@ -14,11 +14,13 @@ Submit a URL and the backend captures a self-contained snapshot of the page. You
 
 ```bash
 mise run dev     # backend + frontend
-mise run test
-mise run lint
+mise run check   # formatting, lint, tests and build
+mise run fmt
 ```
 
 The frontend is at http://localhost:5173 and the API at http://localhost:3000. Capturing pages needs Docker. `docker compose up` runs the backend on its own.
+
+Outside the devcontainer, run `git config core.hooksPath .githooks` once to check commit messages.
 
 ## More
 
