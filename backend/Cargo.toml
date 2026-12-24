@@ -13,13 +13,13 @@ dotenvy = "0.15"
 uuid = { version = "1", features = ["v4", "serde"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-tower-http = { version = "0.6", features = ["cors", "trace"] }
+tower-http = { version = "0.7", features = ["cors", "trace"] }
 url = "2"
-chrono = "0.4"
 
 ashurbanipal-axum = { version = "=0.18.0", default-features = false, features = ["sqlite"], optional = true }
 
 [dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"
 

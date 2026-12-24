@@ -222,10 +222,15 @@ async fn main() {
         .expect("Failed to start the capture proxy");
     let runner = Arc::new(SingleFileRunner {
         docker_image: config.singlefile_image.clone(),
+        image_ready: Default::default(),
         capture_volume: config.capture_volume.clone(),
         timeout: Duration::from_secs(config.singlefile_timeout_secs),
         max_size_bytes: config.max_snapshot_size_mb * 1024 * 1024,
     });
+
+    // Ready before the first capture. A failure is logged, and captures try again.
+    let image = runner.clone();
+    tokio::spawn(async move { image.prepare_image().await });
 
     let app = build_app(pool, runner, config.cors_allowed_origins.as_deref());
 
@@ -249,6 +254,7 @@ mod tests {
         db::init_database(&pool).await.unwrap();
         let runner = Arc::new(SingleFileRunner {
             docker_image: "unused".to_string(),
+            image_ready: Default::default(),
             capture_volume: "unused".to_string(),
             timeout: Duration::ZERO,
             max_size_bytes: 0,

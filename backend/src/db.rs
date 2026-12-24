@@ -37,17 +37,22 @@ pub async fn init_database(pool: &SqlitePool) -> Result<(), sqlx::Error> {
     Ok(())
 }
 
-pub async fn create_session(pool: &SqlitePool, session: &Session) -> Result<(), AppError> {
+/// Store a new session, without annotations.
+pub async fn create_session(
+    pool: &SqlitePool,
+    id: &str,
+    original_url: &str,
+    html_snapshot: &str,
+) -> Result<(), AppError> {
     sqlx::query(
         r#"
-        INSERT INTO sessions (id, original_url, html_snapshot, annotations_json)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO sessions (id, original_url, html_snapshot)
+        VALUES (?, ?, ?)
         "#,
     )
-    .bind(&session.id)
-    .bind(&session.original_url)
-    .bind(&session.html_snapshot)
-    .bind(&session.annotations_json)
+    .bind(id)
+    .bind(original_url)
+    .bind(html_snapshot)
     .execute(pool)
     .await?;
 

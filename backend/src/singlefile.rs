@@ -1,18 +1,23 @@
 use std::process::Stdio;
+use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::io::AsyncReadExt;
 use tokio::process::Command;
+use tokio::sync::OnceCell;
 use tokio::time::timeout;
-use tracing::{debug, info};
+use tracing::{debug, info, warn};
 
 const CONTAINER_PREFIX: &str = "excaliannotate-capture-";
+/// How long a capture waits for the image before asking the user to try again.
+const IMAGE_WAIT: Duration = Duration::from_secs(10);
 const MAX_STDERR_BYTES: u64 = 64 * 1024;
 
 #[derive(Debug)]
 pub enum SingleFileError {
     CommandFailed(String),
     Timeout,
+    ImageNotReady,
     OutputTooLarge,
     InvalidOutput(String),
 }
@@ -22,6 +27,7 @@ impl std::fmt::Display for SingleFileError {
         match self {
             SingleFileError::CommandFailed(msg) => write!(f, "SingleFile command failed: {}", msg),
             SingleFileError::Timeout => write!(f, "SingleFile operation timed out"),
+            SingleFileError::ImageNotReady => write!(f, "SingleFile image is still downloading"),
             SingleFileError::OutputTooLarge => write!(f, "SingleFile output exceeds size limit"),
             SingleFileError::InvalidOutput(msg) => write!(f, "Invalid SingleFile output: {}", msg),
         }
@@ -32,6 +38,8 @@ impl std::error::Error for SingleFileError {}
 
 pub struct SingleFileRunner {
     pub docker_image: String,
+    /// Set once Docker has the image.
+    pub image_ready: Arc<OnceCell<()>>,
     /// The folder with the proxy's socket, as Docker knows it: a path on the
     /// Docker host or the name of a volume. See `egress`.
     pub capture_volume: String,
@@ -40,8 +48,27 @@ pub struct SingleFileRunner {
 }
 
 impl SingleFileRunner {
+    /// Download the image unless Docker already has it. This continues in the
+    /// background when the caller stops waiting.
+    pub async fn prepare_image(&self) -> Result<(), SingleFileError> {
+        let ready = self.image_ready.clone();
+        let image = self.docker_image.clone();
+        tokio::spawn(async move {
+            ready
+                .get_or_try_init(|| download_image(&image))
+                .await
+                .map(|_| ())
+        })
+        .await
+        .map_err(|e| SingleFileError::CommandFailed(e.to_string()))?
+    }
+
     pub async fn capture_snapshot(&self, url: &str) -> Result<String, SingleFileError> {
         info!("Capturing snapshot for URL: {}", url);
+        // Waited for separately, or a download would use up the capture's time
+        timeout(IMAGE_WAIT, self.prepare_image())
+            .await
+            .map_err(|_| SingleFileError::ImageNotReady)??;
         // Dropping the capture, on a timeout or because the user left, removes
         // its container
         timeout(self.timeout, self.run(url))
@@ -117,6 +144,25 @@ impl SingleFileRunner {
     }
 }
 
+async fn download_image(image: &str) -> Result<(), SingleFileError> {
+    let docker = |args: [&str; 3]| Command::new("docker").args(args).output();
+    let failed = |e: std::io::Error| SingleFileError::CommandFailed(e.to_string());
+
+    let inspected = docker(["image", "inspect", image]).await.map_err(failed)?;
+    if inspected.status.success() {
+        return Ok(());
+    }
+    info!("Downloading {}", image);
+    let pulled = docker(["pull", "--quiet", image]).await.map_err(failed)?;
+    if !pulled.status.success() {
+        let reason = String::from_utf8_lossy(&pulled.stderr).into_owned();
+        warn!("Couldn't download {}: {}", image, reason);
+        return Err(SingleFileError::CommandFailed(reason));
+    }
+    info!("Downloaded {}", image);
+    Ok(())
+}
+
 /// A capture's container, removed if this is dropped while it may be running.
 /// Stopping the `docker` command alone would leave it behind.
 struct Container {
@@ -159,6 +205,31 @@ async fn remove_container(name: String) {
         tokio::time::sleep(Duration::from_secs(1)).await;
     }
     debug!("No container left to remove for {}", name);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn a_capture_does_not_wait_for_a_long_download() {
+        let runner = SingleFileRunner {
+            docker_image: "unused".to_string(),
+            image_ready: Default::default(),
+            capture_volume: "unused".to_string(),
+            timeout: Duration::from_secs(30),
+            max_size_bytes: 0,
+        };
+        let ready = runner.image_ready.clone();
+        tokio::spawn(async move { ready.get_or_init(std::future::pending).await.to_owned() });
+        tokio::task::yield_now().await;
+
+        let result = runner.capture_snapshot("https://example.com").await;
+        assert!(
+            matches!(result, Err(SingleFileError::ImageNotReady)),
+            "{result:?}"
+        );
+    }
 }
 
 /// These need Docker and the SingleFile image: `cargo test -- --ignored`
@@ -213,10 +284,24 @@ mod docker_tests {
         start_proxy(&dir, policy).await.unwrap();
         SingleFileRunner {
             docker_image: DEFAULT_SINGLEFILE_IMAGE.to_string(),
+            image_ready: Default::default(),
             capture_volume: dir.display().to_string(),
             timeout: Duration::from_secs(timeout_secs),
             max_size_bytes: 1024 * 1024,
         }
+    }
+
+    #[tokio::test]
+    #[ignore = "needs Docker"]
+    async fn an_image_that_cannot_be_downloaded_is_an_error() {
+        let mut runner = runner(is_public, 60).await;
+        runner.docker_image = "127.0.0.1:1/missing".to_string();
+        let result = runner.prepare_image().await;
+        assert!(
+            matches!(result, Err(SingleFileError::CommandFailed(_))),
+            "{result:?}"
+        );
+        assert!(!runner.image_ready.initialized());
     }
 
     const ONLY_PUBLIC: Policy = |ip| ip == IpAddr::V4(PUBLIC);

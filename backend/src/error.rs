@@ -55,6 +55,10 @@ impl IntoResponse for AppError {
                         StatusCode::GATEWAY_TIMEOUT,
                         "The page took too long to capture. Try again, or try another page.",
                     ),
+                    SingleFileError::ImageNotReady => (
+                        StatusCode::SERVICE_UNAVAILABLE,
+                        "The capture tool is still being downloaded. Try again in a few minutes.",
+                    ),
                     SingleFileError::OutputTooLarge => (
                         StatusCode::UNPROCESSABLE_ENTITY,
                         "The page is too large to capture.",
@@ -106,6 +110,7 @@ mod tests {
     async fn capture_errors_explain_themselves_without_leaking_details() {
         for (error, status, text) in [
             (SingleFileError::Timeout, 504, "too long"),
+            (SingleFileError::ImageNotReady, 503, "being downloaded"),
             (SingleFileError::OutputTooLarge, 422, "too large"),
             (
                 SingleFileError::CommandFailed("secret docker output".to_string()),

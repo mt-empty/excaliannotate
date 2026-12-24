@@ -14,7 +14,7 @@ use crate::egress::{is_public, resolve, ResolveError};
 use crate::error::AppError;
 use crate::models::{
     Annotation, CreateSessionRequest, CreateSessionResponse, GetSessionResponse,
-    SaveAnnotationsRequest, SaveAnnotationsResponse, Session,
+    SaveAnnotationsRequest, SaveAnnotationsResponse,
 };
 use crate::singlefile::SingleFileRunner;
 
@@ -88,17 +88,8 @@ pub async fn create_session_handler(
     // Generate session ID
     let session_id = Uuid::new_v4().to_string();
 
-    // Create session object
-    let session = Session {
-        id: session_id.clone(),
-        original_url: payload.url.clone(),
-        html_snapshot,
-        annotations_json: "[]".to_string(),
-        created_at: chrono::Utc::now().to_rfc3339(),
-    };
-
     // Save to database
-    crate::db::create_session(&pool, &session).await?;
+    crate::db::create_session(&pool, &session_id, &payload.url, &html_snapshot).await?;
 
     info!("Session created: {}", session_id);
 
@@ -185,18 +176,9 @@ mod tests {
             .expect("failed to init schema");
 
         let session_id = Uuid::new_v4().to_string();
-        crate::db::create_session(
-            &pool,
-            &Session {
-                id: session_id.clone(),
-                original_url: "https://example.com".to_string(),
-                html_snapshot: "<html></html>".to_string(),
-                annotations_json: "[]".to_string(),
-                created_at: chrono::Utc::now().to_rfc3339(),
-            },
-        )
-        .await
-        .expect("failed to seed session");
+        crate::db::create_session(&pool, &session_id, "https://example.com", "<html></html>")
+            .await
+            .expect("failed to seed session");
 
         let app = Router::new()
             .route("/api/sessions/{id}", get(get_session_handler))
