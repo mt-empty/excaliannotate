@@ -53,6 +53,10 @@
         5173,
         5174
     ],
+    // Puts node, pnpm and the other mise tools on the path of every shell and editor
+    "remoteEnv": {
+        "PATH": "${containerEnv:PATH}:/home/vscode/.local/bin:/home/vscode/.local/share/mise/shims"
+    },
     // Use 'postCreateCommand' to run commands after the container is created.
     "postCreateCommand": "bash .devcontainer/postCreate.sh"
     // Uncomment to connect as root instead. More info: https://aka.ms/dev-containers-non-root.
