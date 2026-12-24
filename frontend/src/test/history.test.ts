@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { compose, History } from '../annotate/history';
 
 /** Appends to a list, as a command that has already been applied. */

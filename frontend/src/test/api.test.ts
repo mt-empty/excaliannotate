@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../services/api';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -64,9 +64,7 @@ describe('ApiClient failures', () => {
       vi.spyOn(globalThis, 'fetch').mockImplementation((_, init) => {
         const signal = init!.signal!;
         signals.push(signal);
-        return new Promise((_, reject) =>
-          signal.addEventListener('abort', () => reject(signal.reason)),
-        );
+        return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
       });
       const capture = client.createSession('https://example.com').catch((e: Error) => e.message);
       const save = client.saveAnnotations('s', []).catch((e: Error) => e.message);

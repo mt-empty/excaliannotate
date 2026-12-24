@@ -18,10 +18,7 @@ export const DrawingAnnotationSchema = z.object({
   canvas: z.string(),
 });
 
-export const AnnotationSchema = z.discriminatedUnion('type', [
-  HighlightAnnotationSchema,
-  DrawingAnnotationSchema,
-]);
+export const AnnotationSchema = z.discriminatedUnion('type', [HighlightAnnotationSchema, DrawingAnnotationSchema]);
 
 /** The earliest highlights were saved with only their text. Fill in the rest so they still open. */
 function upgradeHighlight(value: unknown): unknown {

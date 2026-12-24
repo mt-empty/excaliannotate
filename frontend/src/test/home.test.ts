@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHome } from '../pages/home';
 import { apiClient } from '../services/api';
 
@@ -53,9 +53,7 @@ describe('home page', () => {
 
   it('does not pull the user back when a capture finishes after leaving', async () => {
     let finish!: (session: { session_id: string }) => void;
-    const spy = vi
-      .spyOn(apiClient, 'createSession')
-      .mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const spy = vi.spyOn(apiClient, 'createSession').mockReturnValue(new Promise((resolve) => (finish = resolve)));
     submit('https://example.com');
     cleanup();
     expect(spy.mock.calls[0][1]!.aborted).toBe(true);

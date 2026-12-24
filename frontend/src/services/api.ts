@@ -1,17 +1,13 @@
-import { z } from 'zod';
-import {
-  GetSessionResponseSchema,
-  CreateSessionResponseSchema,
-  SaveAnnotationsResponseSchema,
-} from './schemas';
+import type { z } from 'zod';
+import { CreateSessionResponseSchema, GetSessionResponseSchema, SaveAnnotationsResponseSchema } from './schemas';
 
 // Re-export all types so existing imports keep working
 export type {
-  HighlightAnnotation,
-  DrawingAnnotation,
   Annotation,
-  GetSessionResponse,
   CreateSessionResponse,
+  DrawingAnnotation,
+  GetSessionResponse,
+  HighlightAnnotation,
   SaveAnnotationsResponse,
 } from './schemas';
 
@@ -47,9 +43,7 @@ export class ApiClient {
     const timeoutId = setTimeout(() => timeoutController.abort(), timeoutMs);
 
     // Combine caller signal with our timeout signal
-    const combinedSignal = signal
-      ? AbortSignal.any([signal, timeoutController.signal])
-      : timeoutController.signal;
+    const combinedSignal = signal ? AbortSignal.any([signal, timeoutController.signal]) : timeoutController.signal;
 
     try {
       const response = await fetch(url, {
@@ -93,10 +87,16 @@ export class ApiClient {
   }
 
   async createSession(url: string, signal?: AbortSignal) {
-    return this.request('/api/sessions/from-url', {
-      method: 'POST',
-      body: JSON.stringify({ url }),
-    }, CreateSessionResponseSchema, signal, CAPTURE_TIMEOUT_MS);
+    return this.request(
+      '/api/sessions/from-url',
+      {
+        method: 'POST',
+        body: JSON.stringify({ url }),
+      },
+      CreateSessionResponseSchema,
+      signal,
+      CAPTURE_TIMEOUT_MS,
+    );
   }
 
   async getSession(sessionId: string, signal?: AbortSignal) {

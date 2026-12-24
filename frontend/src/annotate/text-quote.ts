@@ -5,9 +5,25 @@ type Selector = HighlightAnnotation['selector'];
 const CONTEXT_LENGTH = 32;
 
 const BLOCK_TAGS = new Set([
-  'P', 'DIV', 'ARTICLE', 'SECTION', 'MAIN', 'ASIDE',
-  'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'BLOCKQUOTE', 'TD', 'TH',
-  'HEADER', 'FOOTER', 'BODY',
+  'P',
+  'DIV',
+  'ARTICLE',
+  'SECTION',
+  'MAIN',
+  'ASIDE',
+  'H1',
+  'H2',
+  'H3',
+  'H4',
+  'H5',
+  'H6',
+  'LI',
+  'BLOCKQUOTE',
+  'TD',
+  'TH',
+  'HEADER',
+  'FOOTER',
+  'BODY',
 ]);
 
 /** Build a short but stable CSS selector for a block element. */
@@ -21,9 +37,7 @@ export function blockSelector(el: Element): string {
       parts.unshift(`${part}#${escapeId(id)}`);
       return parts.join(' > ');
     }
-    const siblings = Array.from(cur.parentElement?.children ?? []).filter(
-      (c) => c.tagName === tagName,
-    );
+    const siblings = Array.from(cur.parentElement?.children ?? []).filter((c) => c.tagName === tagName);
     if (siblings.length > 1) part += `:nth-of-type(${siblings.indexOf(cur) + 1})`;
     parts.unshift(part);
     cur = cur.parentElement;
@@ -41,18 +55,12 @@ function escapeId(id: string): string {
 function textNodesIn(root: Element): Text[] {
   const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const nodes: Text[] = [];
-  let n: Node | null;
-  while ((n = walker.nextNode())) nodes.push(n as Text);
+  while (walker.nextNode()) nodes.push(walker.currentNode as Text);
   return nodes;
 }
 
 /** Construct a Range from a character offset within consecutive text nodes. */
-export function buildRange(
-  doc: Document,
-  textNodes: Text[],
-  startChar: number,
-  length: number,
-): Range | null {
+export function buildRange(doc: Document, textNodes: Text[], startChar: number, length: number): Range | null {
   const range = doc.createRange();
   let pos = 0;
   let startSet = false;
@@ -75,8 +83,7 @@ export function buildRange(
 export function describeRange(range: Range): Selector {
   const doc = range.startContainer.ownerDocument!;
   const ancestor = range.commonAncestorContainer;
-  let block =
-    ancestor.nodeType === Node.ELEMENT_NODE ? (ancestor as Element) : ancestor.parentElement;
+  let block = ancestor.nodeType === Node.ELEMENT_NODE ? (ancestor as Element) : ancestor.parentElement;
   while (block && !BLOCK_TAGS.has(block.tagName)) block = block.parentElement;
   const root = block ?? doc.body;
 
@@ -85,7 +92,9 @@ export function describeRange(range: Range): Selector {
   before.setEnd(range.startContainer, range.startOffset);
   const start = before.toString().length;
   const exact = range.toString();
-  const text = textNodesIn(root).map((n) => n.data).join('');
+  const text = textNodesIn(root)
+    .map((n) => n.data)
+    .join('');
 
   return {
     exact,
@@ -115,8 +124,7 @@ function findIn(root: Element, { exact, prefix, suffix }: Selector): Range | nul
   let best = -1;
   let bestScore = -1;
   for (let at = text.indexOf(exact); at !== -1; at = text.indexOf(exact, at + 1)) {
-    const score =
-      sharedEnd(text.slice(0, at), prefix) + sharedStart(text, at + exact.length, suffix);
+    const score = sharedEnd(text.slice(0, at), prefix) + sharedStart(text, at + exact.length, suffix);
     if (score > bestScore) {
       best = at;
       bestScore = score;

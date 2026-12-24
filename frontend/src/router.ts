@@ -5,10 +5,7 @@ export interface Route {
   render: (outlet: HTMLElement, params: Record<string, string>) => void | (() => void);
 }
 
-export function matchPath(
-  pattern: string,
-  pathname: string,
-): Record<string, string> | null {
+export function matchPath(pattern: string, pathname: string): Record<string, string> | null {
   const want = pattern.split('/').filter(Boolean);
   const have = pathname.split('/').filter(Boolean);
   if (want.length !== have.length) return null;

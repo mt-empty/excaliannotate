@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { prepareSnapshot, stripCsp } from '../annotate/snapshot';
 
 // ─── stripCsp ─────────────────────────────────────────────────────────────────
@@ -20,7 +20,8 @@ describe('stripCsp', () => {
   });
 
   it('preserves other meta tags', () => {
-    const html = '<meta charset="utf-8"><meta http-equiv="content-security-policy" content="x"><meta name="viewport" content="y">';
+    const html =
+      '<meta charset="utf-8"><meta http-equiv="content-security-policy" content="x"><meta name="viewport" content="y">';
     const result = stripCsp(html);
     expect(result).toContain('charset="utf-8"');
     expect(result).toContain('name="viewport"');
@@ -66,7 +67,10 @@ describe('snapshot links', () => {
   });
 
   it('ignores links while annotating, and script links always', () => {
-    for (const [href, canFollow] of [['/about', false], ['javascript:alert(1)', true]] as const) {
+    for (const [href, canFollow] of [
+      ['/about', false],
+      ['javascript:alert(1)', true],
+    ] as const) {
       const { open, prevented } = click(href, canFollow);
       expect(prevented).toBe(true);
       expect(open).not.toHaveBeenCalled();

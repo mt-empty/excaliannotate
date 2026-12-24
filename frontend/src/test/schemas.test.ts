@@ -1,10 +1,10 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
-  HighlightAnnotationSchema,
-  DrawingAnnotationSchema,
   AnnotationSchema,
-  GetSessionResponseSchema,
   CreateSessionResponseSchema,
+  DrawingAnnotationSchema,
+  GetSessionResponseSchema,
+  HighlightAnnotationSchema,
   SaveAnnotationsResponseSchema,
 } from '../services/schemas';
 
@@ -44,9 +44,7 @@ describe('HighlightAnnotationSchema', () => {
   });
 
   it('rejects wrong type discriminant', () => {
-    expect(() =>
-      HighlightAnnotationSchema.parse({ ...validHighlight, type: 'drawing' }),
-    ).toThrow();
+    expect(() => HighlightAnnotationSchema.parse({ ...validHighlight, type: 'drawing' })).toThrow();
   });
 
   it('rejects missing selector fields', () => {

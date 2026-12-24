@@ -1,6 +1,6 @@
 import Konva from 'konva';
 import type { DrawingAnnotation } from '../services/schemas';
-import { compose, type Command, type History } from './history';
+import { type Command, compose, type History } from './history';
 import { blockSelector } from './text-quote';
 
 export type CanvasTool = 'pen' | 'rect' | 'arrow' | 'erase';
@@ -69,11 +69,7 @@ export class Drawing {
   private listeners = new AbortController();
   private resizeObserver: ResizeObserver;
 
-  constructor(
-    frame: HTMLIFrameElement,
-    history: History,
-    eraseHighlightAt: (x: number, y: number) => Command | null,
-  ) {
+  constructor(frame: HTMLIFrameElement, history: History, eraseHighlightAt: (x: number, y: number) => Command | null) {
     this.frame = frame;
     this.win = frame.contentWindow!;
     this.history = history;
@@ -176,9 +172,7 @@ export class Drawing {
     this.followScroll(); // the page may have shifted without scrolling
     const at = this.toViewport(e);
     this.gesture =
-      this.tool === 'erase'
-        ? this.startErasing(e.pointerId, at)
-        : this.startShape(e.pointerId, this.tool, at);
+      this.tool === 'erase' ? this.startErasing(e.pointerId, at) : this.startShape(e.pointerId, this.tool, at);
     this.layer.batchDraw();
   }
 
@@ -332,9 +326,11 @@ export class Drawing {
     if (e.ctrlKey) return; // browser zoom
     e.preventDefault();
     const unit =
-      e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
-      : e.deltaMode === WheelEvent.DOM_DELTA_PAGE ? this.host.clientHeight
-      : 1;
+      e.deltaMode === WheelEvent.DOM_DELTA_LINE
+        ? 16
+        : e.deltaMode === WheelEvent.DOM_DELTA_PAGE
+          ? this.host.clientHeight
+          : 1;
     const by: ScrollToOptions = { left: e.deltaX * unit, top: e.deltaY * unit, behavior: 'instant' };
     for (const el of this.scrollersAt(this.toViewport(e))) {
       const { scrollLeft, scrollTop } = el;
@@ -436,13 +432,15 @@ function readShapes(canvas: string): SavedShapes[] {
   const saved = JSON.parse(canvas) as SerializedNode;
   const layers = saved.className === 'Stage' ? (saved.children ?? []) : [saved];
   const create = (node: SerializedNode) => Konva.Node.create(node) as Konva.Shape;
-  return layers
-    .flatMap((layer) => layer.children ?? [])
-    // The old frontend saved its selection box along with the drawing
-    .filter((node) => node.className !== 'Transformer')
-    .map((node) =>
-      typeof node.attrs?.panel === 'string'
-        ? { panel: node.attrs.panel, shapes: (node.children ?? []).map(create) }
-        : { panel: null, shapes: [create(node)] },
-    );
+  return (
+    layers
+      .flatMap((layer) => layer.children ?? [])
+      // The old frontend saved its selection box along with the drawing
+      .filter((node) => node.className !== 'Transformer')
+      .map((node) =>
+        typeof node.attrs?.panel === 'string'
+          ? { panel: node.attrs.panel, shapes: (node.children ?? []).map(create) }
+          : { panel: null, shapes: [create(node)] },
+      )
+  );
 }

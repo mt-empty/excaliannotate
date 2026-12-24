@@ -14,10 +14,7 @@ ${HIGHLIGHT_CSS}
 
 /** Remove CSP <meta> tags, which would block the styles added below. */
 export function stripCsp(html: string): string {
-  return html.replace(
-    /<meta[^>]+http-equiv=["']?content-security-policy["']?[^>]*>/gi,
-    '',
-  );
+  return html.replace(/<meta[^>]+http-equiv=["']?content-security-policy["']?[^>]*>/gi, '');
 }
 
 export function setSnapshotTool(doc: Document, tool: string) {

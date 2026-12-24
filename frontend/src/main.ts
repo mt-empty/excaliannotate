@@ -1,7 +1,7 @@
 import './index.css';
-import { Router } from './router';
-import { renderHome } from './pages/home';
 import { renderAnnotate } from './pages/annotate';
+import { renderHome } from './pages/home';
+import { Router } from './router';
 
 const outlet = document.getElementById('app')!;
 

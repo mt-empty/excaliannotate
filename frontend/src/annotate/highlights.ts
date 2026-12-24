@@ -10,8 +10,7 @@ export const HIGHLIGHT_COLORS = {
 
 export type HighlightColor = keyof typeof HIGHLIGHT_COLORS;
 
-const registryName = (color: string) =>
-  `hl-${Object.hasOwn(HIGHLIGHT_COLORS, color) ? color : 'yellow'}`;
+const registryName = (color: string) => `hl-${Object.hasOwn(HIGHLIGHT_COLORS, color) ? color : 'yellow'}`;
 
 export const HIGHLIGHT_CSS = Object.entries(HIGHLIGHT_COLORS)
   .map(([name, color]) => `::highlight(hl-${name}) { background-color: ${color}; color: inherit; }`)
@@ -83,11 +82,13 @@ export class Highlights {
 
   /** Remove the newest highlight under a viewport point. The caller records the command. */
   eraseAt(x: number, y: number): Command | null {
-    const entry = [...this.entries].reverse().find(({ range }) =>
-      Array.from(range?.getClientRects() ?? []).some(
-        (r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom,
-      ),
-    );
+    const entry = [...this.entries]
+      .reverse()
+      .find(({ range }) =>
+        Array.from(range?.getClientRects() ?? []).some(
+          (r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom,
+        ),
+      );
     if (!entry) return null;
     const index = this.entries.indexOf(entry);
     this.remove(entry);

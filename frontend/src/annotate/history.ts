@@ -7,8 +7,12 @@ export interface Command {
 /** Bundle commands, in the order they were applied, into a single undo step. */
 export function compose(commands: Command[]): Command {
   return {
-    undo: () => [...commands].reverse().forEach((c) => c.undo()),
-    redo: () => commands.forEach((c) => c.redo()),
+    undo: () => {
+      for (const c of [...commands].reverse()) c.undo();
+    },
+    redo: () => {
+      for (const c of commands) c.redo();
+    },
   };
 }
 

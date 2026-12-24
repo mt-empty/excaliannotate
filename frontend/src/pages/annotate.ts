@@ -1,12 +1,12 @@
-import { apiClient } from '../services/api';
-import { h, icon } from '../lib/dom';
-import { LEAVE_EVENT } from '../router';
-import { icons, type IconName } from '../lib/icons';
-import type { GetSessionResponse } from '../services/schemas';
-import { Drawing, STROKE_COLORS, type CanvasTool } from '../annotate/drawing';
-import { Highlights, HIGHLIGHT_COLORS, type HighlightColor } from '../annotate/highlights';
+import { type CanvasTool, Drawing, STROKE_COLORS } from '../annotate/drawing';
+import { HIGHLIGHT_COLORS, type HighlightColor, Highlights } from '../annotate/highlights';
 import { History } from '../annotate/history';
 import { prepareSnapshot, setSnapshotTool, stripCsp } from '../annotate/snapshot';
+import { h, icon } from '../lib/dom';
+import { type IconName, icons } from '../lib/icons';
+import { LEAVE_EVENT } from '../router';
+import { apiClient } from '../services/api';
+import type { GetSessionResponse } from '../services/schemas';
 
 type Tool = 'read' | 'highlight' | CanvasTool;
 
@@ -278,7 +278,8 @@ export function renderAnnotate(outlet: HTMLElement, sessionId: string): () => vo
     const unreadable = drawing.load(session.annotations.filter((a) => a.type === 'drawing'));
     const problems = [
       !highlights.isSupported && 'This browser can’t show highlights.',
-      missing > 0 && `${missing} highlight${missing === 1 ? '' : 's'} couldn’t be found on this page, but will be kept.`,
+      missing > 0 &&
+        `${missing} highlight${missing === 1 ? '' : 's'} couldn’t be found on this page, but will be kept.`,
       unreadable > 0 && 'A saved drawing couldn’t be read, but will be kept.',
     ].filter((p) => p !== false);
     setNotice(problems.join(' '), problems.length > 0);

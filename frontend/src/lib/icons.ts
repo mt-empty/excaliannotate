@@ -3,7 +3,9 @@ const svg = (body: string) =>
 
 export const icons = {
   home: svg('<path d="M4 11l8-7 8 7"/><path d="M6 10v9h12v-9"/>'),
-  read: svg('<path d="M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13C17 4 14 4.5 12 6z"/><path d="M12 6v13"/>'),
+  read: svg(
+    '<path d="M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13C17 4 14 4.5 12 6z"/><path d="M12 6v13"/>',
+  ),
   highlight: svg('<path d="M14 4l6 6-8 8H6v-6z"/><path d="M4 21h8"/>'),
   pen: svg('<path d="M4 20l1-4L16 5a2.1 2.1 0 013 3L8 19z"/><path d="M14 7l3 3"/>'),
   rect: svg('<rect x="4" y="6" width="16" height="12" rx="2"/>'),

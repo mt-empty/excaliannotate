@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { apiClient } from '../services/api';
 import { h } from '../lib/dom';
+import { apiClient } from '../services/api';
 
 const urlSchema = z.url('Please include a scheme, e.g. https://example.com');
 
@@ -11,10 +11,7 @@ const EXAMPLES: [label: string, url: string][] = [
   ['Hacker News', 'https://news.ycombinator.com'],
 ];
 
-export function renderHome(
-  outlet: HTMLElement,
-  navigate: (path: string) => void,
-): () => void {
+export function renderHome(outlet: HTMLElement, navigate: (path: string) => void): () => void {
   const controller = new AbortController();
   const { signal } = controller;
   const input = h('input', {
@@ -81,23 +78,14 @@ export function renderHome(
     h(
       'div',
       { class: 'home' },
-      h(
-        'h1',
-        {},
-        'Sketch your ideas ',
-        h('span', { class: 'scribble' }, 'on the web'),
-      ),
+      h('h1', {}, 'Sketch your ideas ', h('span', { class: 'scribble' }, 'on the web')),
       h(
         'p',
         { class: 'lede' },
         'Annotate web pages with highlights and hand-drawn shapes. Capture snapshots and share your insights.',
       ),
       h('div', { class: 'card' }, form, h('p', { class: 'hint' }, 'Try these examples:'), examples),
-      h(
-        'p',
-        { class: 'footnote' },
-        'Powered by SingleFile • Creates self-contained, offline-readable HTML snapshots',
-      ),
+      h('p', { class: 'footnote' }, 'Powered by SingleFile • Creates self-contained, offline-readable HTML snapshots'),
     ),
   );
 

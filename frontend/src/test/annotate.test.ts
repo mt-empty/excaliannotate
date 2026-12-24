@@ -1,19 +1,27 @@
-import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { History } from '../annotate/history';
 import { renderAnnotate } from '../pages/annotate';
 import { LEAVE_EVENT } from '../router';
 import { apiClient } from '../services/api';
-import type { History } from '../annotate/history';
 
 // Drawing needs a canvas, which jsdom lacks; annotation-layers.test.ts covers it
 let history: History;
 vi.mock('../annotate/drawing', () => ({
   STROKE_COLORS: { red: '#e53e3e' },
   Drawing: class {
-    constructor(_: unknown, h: History) { history = h; }
+    constructor(_: unknown, h: History) {
+      history = h;
+    }
     setTool() {}
-    load() { return 0; }
-    toAnnotations() { return [{ type: 'drawing', canvas: '{}' }]; }
-    cancel() { return false; }
+    load() {
+      return 0;
+    }
+    toAnnotations() {
+      return [{ type: 'drawing', canvas: '{}' }];
+    }
+    cancel() {
+      return false;
+    }
     destroy() {}
   },
 }));

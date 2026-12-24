@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { blockSelector, buildRange, describeRange, findRange } from '../annotate/text-quote';
 import type { HighlightAnnotation } from '../services/schemas';
 
@@ -53,8 +53,7 @@ describe('buildRange', () => {
   function textNodes(el: Element): Text[] {
     const walker = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     const nodes: Text[] = [];
-    let n: Node | null;
-    while ((n = walker.nextNode())) nodes.push(n as Text);
+    while (walker.nextNode()) nodes.push(walker.currentNode as Text);
     return nodes;
   }
 
@@ -147,8 +146,7 @@ describe('findRange', () => {
 describe('describeRange', () => {
   it('describes a range that findRange locates again', () => {
     const doc = document.implementation.createHTMLDocument('test');
-    doc.body.innerHTML =
-      '<article><p>The cat sat.</p><p>The <b>cat</b> ran. The cat hid.</p></article>';
+    doc.body.innerHTML = '<article><p>The cat sat.</p><p>The <b>cat</b> ran. The cat hid.</p></article>';
     const range = doc.createRange();
     const cat = doc.querySelector('b')!.firstChild!;
     range.setStart(cat, 0);

@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import Konva from 'konva';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Drawing } from '../annotate/drawing';
 import { Highlights } from '../annotate/highlights';
 import { History } from '../annotate/history';
@@ -15,12 +15,15 @@ let history: History;
 beforeEach(() => {
   const noop = () => {};
   const getImageData = () => ({ data: new Uint8ClampedArray(400) });
-  const context = new Proxy(
-    {},
-    { get: (_, key) => (key === 'getImageData' ? getImageData : noop), set: () => true },
-  );
+  const context = new Proxy({}, { get: (_, key) => (key === 'getImageData' ? getImageData : noop), set: () => true });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as never);
-  vi.stubGlobal('ResizeObserver', class { observe = noop; disconnect = noop; });
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe = noop;
+      disconnect = noop;
+    },
+  );
   Element.prototype.setPointerCapture = noop;
   Element.prototype.releasePointerCapture = noop;
   Element.prototype.hasPointerCapture = () => false;
@@ -30,7 +33,13 @@ beforeEach(() => {
   win = frame.contentWindow as FrameWindow;
   win.document.body.innerHTML = '<p>The quick brown fox</p>';
   win.document.elementFromPoint = () => null;
-  Object.assign(win, { Highlight: class extends Set { constructor(...r: Range[]) { super(r); } } });
+  Object.assign(win, {
+    Highlight: class extends Set {
+      constructor(...r: Range[]) {
+        super(r);
+      }
+    },
+  });
   Object.assign(win, { CSS: { highlights: new Map() } });
   history = new History();
 });
@@ -112,7 +121,7 @@ describe('Drawing', () => {
     host().dispatchEvent(new PointerEvent(type, { clientX, clientY, pointerId: 1, button: 0 }));
   const drag = (...points: [number, number][]) => {
     pointer('pointerdown', ...points[0]);
-    points.slice(1).forEach((p) => pointer('pointermove', ...p));
+    for (const p of points.slice(1)) pointer('pointermove', ...p);
     pointer('pointerup', ...points.at(-1)!);
   };
   type Saved = { className: string; attrs: Record<string, unknown> };
@@ -165,7 +174,14 @@ describe('Drawing', () => {
     const drawing = new Drawing(frame, history, (x) => {
       if (x < 40 || !isHighlighted) return null;
       isHighlighted = false;
-      return { undo: () => void (isHighlighted = true), redo: () => void (isHighlighted = false) };
+      return {
+        undo: () => {
+          isHighlighted = true;
+        },
+        redo: () => {
+          isHighlighted = false;
+        },
+      };
     });
     drawing.setTool('rect');
     drag([0, 0], [50, 50]);
@@ -189,14 +205,16 @@ describe('Drawing', () => {
     const canvas = JSON.stringify({
       className: 'Stage',
       attrs: { width: 1389, height: 2293 },
-      children: [{
-        className: 'Layer',
-        attrs: {},
-        children: [
-          { className: 'Transformer', attrs: {} },
-          { className: 'Line', attrs: { points: [1, 2, 3, 4], stroke: 'red' } },
-        ],
-      }],
+      children: [
+        {
+          className: 'Layer',
+          attrs: {},
+          children: [
+            { className: 'Transformer', attrs: {} },
+            { className: 'Line', attrs: { points: [1, 2, 3, 4], stroke: 'red' } },
+          ],
+        },
+      ],
     });
     const drawing = create();
     expect(drawing.load([{ type: 'drawing', canvas }])).toBe(0);
