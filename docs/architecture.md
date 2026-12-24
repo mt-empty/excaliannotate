@@ -29,6 +29,8 @@ A captured page is untrusted, and its scripts run while it is captured. Checking
 
 The socket is in a folder mounted into the container. When the backend itself runs in Docker, that has to be a volume both can see: `CAPTURE_DIR` is where the backend has it, `CAPTURE_VOLUME` is its name for Docker.
 
+The backend downloads the SingleFile image when it starts. A capture requested before that finishes waits briefly, then asks the user to try again.
+
 A capture that times out, grows too large, or is abandoned by the user has its container removed.
 
 ## Annotate page
