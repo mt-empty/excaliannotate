@@ -64,6 +64,6 @@ describe('home page', () => {
 
   it('fills the input from an example button', () => {
     outlet.querySelector<HTMLButtonElement>('.examples button')!.click();
-    expect(outlet.querySelector<HTMLInputElement>('#url')!.value).toBe('https://example.com');
+    expect(outlet.querySelector<HTMLInputElement>('#url')!.value).toBe('https://en.wikipedia.org/wiki/Desire_path');
   });
 });

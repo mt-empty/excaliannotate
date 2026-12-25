@@ -7,7 +7,13 @@
     <title>Excaliannote</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Shantell+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <!-- Until the stylesheet and the saved background are ready, so a dark device gets no white flash -->
+    <style>
+      @media (prefers-color-scheme: dark) {
+        html:not([data-theme]) { background: #10222a; }
+      }
+    </style>
   </head>
   <body>
     <main id="app"></main>

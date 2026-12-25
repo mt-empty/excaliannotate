@@ -43,7 +43,13 @@ A capture that times out, grows too large, or is abandoned by the user has its c
 | `highlights.ts` | Text highlights, painted with the CSS Custom Highlight API |
 | `text-quote.ts` | Describes selected text so it can be found again |
 | `drawing.ts` | Pen, box, arrow and eraser, using Konva |
+| `selection-popup.ts` | Offers highlight colours beside the page when text is selected |
+| `background-picker.ts` | Chooses what the page lies on |
 | `history.ts` | Undo and redo, and whether there are unsaved changes |
+
+**The page is 1024px wide**, with margins for the tools, whenever the window has room (`PAGE_WIDTH` in `annotate.ts`). The margins shrink the page below that, and under 1200px they are dropped: colours move below the page.
+
+**Selecting text changes nothing by itself.** The Select tool shows a popup in a margin, and only picking a colour there makes a highlight. The Highlight tool makes one straight away.
 
 **The snapshot can't run scripts.** Its iframe has `sandbox="allow-same-origin"`: the app can reach into the page, but nothing in the page can run.
 
@@ -54,6 +60,10 @@ A capture that times out, grows too large, or is abandoned by the user has its c
 **Some pages scroll inside a panel** rather than as a whole. A shape started on a scrolling panel at least half the height of the view is tied to that panel and moves with it. Shapes over smaller ones, such as code samples, stay with the page.
 
 **Every edit is a command** that has already been applied and knows how to undo itself. The page has unsaved changes whenever the latest command isn't the one that was latest at the last save. From sending a save until the server confirms one, everything counts as unsaved, because a request that seems to fail may still have been stored.
+
+## Backgrounds
+
+`frontend/src/lib/theme.ts` sets `data-theme` and `data-pattern` on `<html>`, and `index.css` has the colours for each. Until the user picks one, a device set to dark gets Dusk and any other gets Paper. The choice is kept in the browser's local storage, not with the session.
 
 ## Saved annotations
 
@@ -69,6 +79,6 @@ Two older formats still load: highlights with only `id` and `text`, and drawings
 - **SingleFile version:** the image is pinned to 2.0.83. Captures through the proxy time out with 2.39.0.
 - **Captures:** if the backend itself is killed during a capture, that container runs until SingleFile finishes or gives up. The proxy needs Unix sockets shared with Docker, which was only tested on Linux.
 - **Access:** anyone who can reach the backend can use it, including the database browser in development builds. Set `CORS_ALLOWED_ORIGINS` outside development, and don't expose it publicly: there is no login.
-- **Page width:** drawings don't follow text when a page reflows, so they can shift at a different window width. Highlights always follow their text.
+- **Page width:** drawings don't follow text when a page reflows, so they can shift in a window too narrow for the full 1024px, and those saved before that width was fixed can be off. Highlights always follow their text.
 - **Unsaved changes:** leaving asks first, but nothing is recovered after a crash.
 - **Browsers:** tested in Chrome only.

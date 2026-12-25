@@ -1,14 +1,16 @@
 import { z } from 'zod';
 import { h } from '../lib/dom';
 import { apiClient } from '../services/api';
+import { sketches } from './home-sketches';
 
 const urlSchema = z.url('Please include a scheme, e.g. https://example.com');
 
+const SUBMIT_LABEL = 'Put it on the canvas';
+
 const EXAMPLES: [label: string, url: string][] = [
-  ['example.com', 'https://example.com'],
-  ['wikipedia.org', 'https://www.wikipedia.org'],
-  ['github.com', 'https://www.github.com'],
+  ['a Wikipedia article', 'https://en.wikipedia.org/wiki/Desire_path'],
   ['Hacker News', 'https://news.ycombinator.com'],
+  ['example.com', 'https://example.com'],
 ];
 
 export function renderHome(outlet: HTMLElement, navigate: (path: string) => void): () => void {
@@ -17,10 +19,11 @@ export function renderHome(outlet: HTMLElement, navigate: (path: string) => void
   const input = h('input', {
     type: 'text',
     id: 'url',
-    placeholder: 'https://example.com',
+    inputmode: 'url',
+    placeholder: 'https://',
   });
   const error = h('div', { class: 'error', role: 'alert', hidden: true });
-  const submit = h('button', { type: 'submit', class: 'primary' }, 'Start annotating');
+  const submit = h('button', { type: 'submit', class: 'primary' }, SUBMIT_LABEL);
 
   const setError = (msg: string) => {
     error.textContent = msg;
@@ -29,17 +32,30 @@ export function renderHome(outlet: HTMLElement, navigate: (path: string) => void
   const setLoading = (loading: boolean) => {
     input.disabled = loading;
     submit.disabled = loading;
-    submit.textContent = loading ? 'Capturing your snapshot...' : 'Start annotating';
+    submit.textContent = loading ? 'Capturing your snapshot...' : SUBMIT_LABEL;
   };
+
+  const examples = h(
+    'div',
+    { class: 'examples' },
+    h('span', {}, 'Or try'),
+    ...EXAMPLES.map(([label, url]) => {
+      const b = h('button', { type: 'button' }, label);
+      b.addEventListener('click', () => {
+        input.value = url;
+        input.focus();
+      });
+      return b;
+    }),
+  );
 
   const form = h(
     'form',
     {},
-    h('label', { for: 'url' }, 'Enter a URL'),
-    input,
-    h('p', { class: 'hint' }, 'Include https:// or http://'),
+    h('label', { for: 'url' }, 'Page link'),
+    h('div', { class: 'link-row' }, input, submit),
     error,
-    submit,
+    examples,
   );
 
   form.addEventListener('submit', async (e) => {
@@ -61,31 +77,25 @@ export function renderHome(outlet: HTMLElement, navigate: (path: string) => void
     }
   });
 
-  const examples = h(
-    'div',
-    { class: 'examples' },
-    ...EXAMPLES.map(([label, url]) => {
-      const b = h('button', { type: 'button' }, label);
-      b.addEventListener('click', () => {
-        input.value = url;
-        input.focus();
-      });
-      return b;
-    }),
-  );
-
   outlet.append(
     h(
       'div',
       { class: 'home' },
-      h('h1', {}, 'Sketch your ideas ', h('span', { class: 'scribble' }, 'on the web')),
+      h('header', { class: 'brand' }, 'Excaliannote'),
+      sketches(),
       h(
-        'p',
-        { class: 'lede' },
-        'Annotate web pages with highlights and hand-drawn shapes. Capture snapshots and share your insights.',
+        'div',
+        { class: 'intro' },
+        h('h1', {}, 'Draw on ', h('span', { class: 'marked' }, 'any web page')),
+        h('p', { class: 'lede' }, 'Paste a link to a blog post. We save a copy for you to highlight and draw on.'),
+        form,
       ),
-      h('div', { class: 'card' }, form, h('p', { class: 'hint' }, 'Try these examples:'), examples),
-      h('p', { class: 'footnote' }, 'Powered by SingleFile • Creates self-contained, offline-readable HTML snapshots'),
+      h(
+        'footer',
+        {},
+        h('span', {}, 'Made for blogs and articles. Most other pages work too.'),
+        h('span', {}, 'Your copy stays the same, even if the page changes.'),
+      ),
     ),
   );
 

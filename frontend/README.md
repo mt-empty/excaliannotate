@@ -8,7 +8,7 @@ Vanilla TypeScript + Vite. No UI framework.
 - `src/annotate/` — highlights, drawing, undo history and snapshot handling
 - `src/lib/dom.ts` — `h()` element helper
 - `src/services/` — Zod schemas and API client
-- `e2e/` — one Playwright test; run it with `mise run frontend:test-browser`
+- `e2e/` — Playwright tests of the annotate page; run them with `mise run frontend:test-browser`
 
 ```bash
 pnpm dev     # http://localhost:5173

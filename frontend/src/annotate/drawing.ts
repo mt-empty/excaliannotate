@@ -6,8 +6,8 @@ import { blockSelector } from './text-quote';
 export type CanvasTool = 'pen' | 'rect' | 'arrow' | 'erase';
 
 export const STROKE_COLORS = {
-  red: '#e53e3e',
-  blue: '#2b6cb0',
+  red: '#e03131',
+  blue: '#3f6fe0',
   green: '#2f855a',
   black: '#2d2a26',
 } as const;

@@ -141,7 +141,7 @@ depends = ["frontend:install"]
 run = "pnpm exec playwright install --with-deps chromium"
 
 [tasks."frontend:test-browser"]
-description = "Open a stored session in a real browser"
+description = "Test the annotate page in a real browser"
 dir = "frontend"
 depends = ["backend:build", "frontend:build"]
 run = "pnpm test:browser"
