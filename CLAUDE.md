@@ -19,7 +19,7 @@ mise run fmt        # cargo fmt + biome
 
 mise run backend:check-production       # lint and test without devtools, as the Docker image is built
 mise run backend:test-captures          # capture tests, need Docker
-mise run frontend:test-browser          # one Playwright test; run frontend:test-browser-install once first
+mise run frontend:test-browser          # Playwright tests; run frontend:test-browser-install once first
 mise run audit                          # known vulnerabilities in locked dependencies
 ```
 
@@ -70,7 +70,8 @@ Single SQLite table: `sessions(id, original_url, html_snapshot, annotations_json
 Plain TypeScript + Vite + Konva + Zod, with no UI framework. Pages in `pages/` are functions that render into an outlet and may return a cleanup function. Build elements with `h()` from `lib/dom.ts`.
 
 - `pages/annotate.ts` — toolbar, saving, shortcuts; composes the modules below
-- `annotate/snapshot.ts`, `highlights.ts`, `text-quote.ts`, `drawing.ts`, `history.ts`
+- `annotate/`: `snapshot.ts`, `highlights.ts`, `text-quote.ts`, `drawing.ts`, `history.ts`, `selection-popup.ts`, `background-picker.ts`
+- `lib/theme.ts` — the chosen background; its colours are in `index.css`
 
 Things that are easy to break:
 
@@ -84,7 +85,7 @@ Things that are easy to break:
 
 Stories live in `stories/open/` (active) and `stories/done/` (finished). Each story defines Acceptance Criteria that scope the work. Branch naming: `story/NNN-short-name`. Only implement what is in the active story's AC.
 
-Frontend tests use Vitest (`frontend/src/test/`), plus one Playwright test in `frontend/e2e/`. Backend tests use `cargo test`.
+Frontend tests use Vitest (`frontend/src/test/`), plus Playwright tests of the annotate page in `frontend/e2e/`. Backend tests use `cargo test`.
 
 Commit subjects are Conventional Commits: `type(scope): summary`. `.githooks/commit-msg` checks them; run `git config core.hooksPath .githooks` once per clone (the devcontainer does it).
 

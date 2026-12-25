@@ -2,10 +2,11 @@ import type { HighlightAnnotation } from '../services/schemas';
 import type { Command, History } from './history';
 import { describeRange, findRange } from './text-quote';
 
+/** See-through, so that light text on a dark page stays readable. */
 export const HIGHLIGHT_COLORS = {
-  yellow: 'rgba(255, 235, 59, 0.5)',
-  green: 'rgba(105, 240, 174, 0.5)',
-  pink: 'rgba(255, 128, 171, 0.5)',
+  yellow: 'rgba(255, 206, 0, 0.55)',
+  green: 'rgba(97, 220, 119, 0.55)',
+  pink: 'rgba(255, 139, 180, 0.55)',
 } as const;
 
 export type HighlightColor = keyof typeof HIGHLIGHT_COLORS;
@@ -57,7 +58,7 @@ export class Highlights {
   }
 
   /** Highlight the selected text, if there is any. */
-  commitSelection() {
+  commitSelection(color: HighlightColor = this.color) {
     const selection = this.win.getSelection();
     if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return;
     const range = selection.getRangeAt(0).cloneRange();
@@ -70,7 +71,7 @@ export class Highlights {
       annotation: {
         type: 'highlight',
         id: generateId(),
-        color: this.color,
+        color,
         text: selector.exact,
         selector,
       },

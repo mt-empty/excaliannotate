@@ -1,7 +1,10 @@
 import './index.css';
+import { startTheme } from './lib/theme';
 import { renderAnnotate } from './pages/annotate';
 import { renderHome } from './pages/home';
 import { Router } from './router';
+
+startTheme();
 
 const outlet = document.getElementById('app')!;
 

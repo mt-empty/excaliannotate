@@ -95,7 +95,7 @@ async function check(steps: (typeof STEPS)[number][]) {
     },
     undo: () => button('[aria-label="Undo"]').click(),
     redo: () => button('[aria-label="Redo"]').click(),
-    save: () => button('.topbar button').click(),
+    save: () => button('button.save').click(),
     'request arrives': arrive,
     'save succeeds': () => {
       if (!request) return;
@@ -125,7 +125,7 @@ async function check(steps: (typeof STEPS)[number][]) {
         expect(request, 'a save is still on its way').toBeUndefined();
         expect(stored).toEqual(shapes);
       } else if (!request) {
-        expect(button('.topbar button').disabled, 'unsaved changes can be saved').toBe(false);
+        expect(button('button.save').disabled, 'unsaved changes can be saved').toBe(false);
         if (isStoredKnown) expect(stored, 'nothing to ask about').not.toEqual(shapes);
       }
     }

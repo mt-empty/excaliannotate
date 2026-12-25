@@ -67,13 +67,48 @@ describe('annotate page', () => {
     const pen = outlet.querySelector<HTMLButtonElement>('[aria-label="Pen"]')!;
     pen.click();
     expect(pen.getAttribute('aria-pressed')).toBe('true');
-    expect(outlet.querySelector('[aria-label="Read"]')!.getAttribute('aria-pressed')).toBe('false');
+    expect(outlet.querySelector('[aria-label="Select"]')!.getAttribute('aria-pressed')).toBe('false');
+  });
+});
+
+describe('number keys', () => {
+  const press = (target: EventTarget, init: KeyboardEventInit) =>
+    target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }));
+  const activeTool = () => outlet.querySelector('.tools [aria-pressed="true"]')!.getAttribute('aria-label');
+  let cleanup: () => void;
+  beforeEach(() => {
+    document.body.replaceChildren(outlet);
+    vi.spyOn(apiClient, 'getSession').mockReturnValue(new Promise(() => {}));
+    cleanup = renderAnnotate(outlet, 's1');
+  });
+  afterEach(() => cleanup());
+
+  it('pick a tool', () => {
+    press(window, { key: '3' });
+    expect(activeTool()).toBe('Pen');
+    press(window, { key: '9' });
+    expect(activeTool()).toBe('Pen');
+  });
+
+  it('do nothing while held down', () => {
+    press(window, { key: '3' });
+    press(window, { key: '4', repeat: true });
+    expect(activeTool()).toBe('Pen');
+  });
+
+  it('are left to the browser and to fields', () => {
+    const field = document.createElement('input');
+    outlet.append(field);
+    press(field, { key: '3' });
+    press(window, { key: '3', ctrlKey: true });
+    press(window, { key: '3', altKey: true });
+    expect(activeTool()).toBe('Select');
   });
 });
 
 describe('saving', () => {
   const edit = () => history.push({ undo: () => {}, redo: () => {} });
-  const saveButton = () => outlet.querySelector<HTMLButtonElement>('.topbar button')!;
+  const saveButton = () => outlet.querySelector<HTMLButtonElement>('button.save')!;
   const notice = () => outlet.querySelector('.notice')!.textContent;
   const pressSave = (target: EventTarget) =>
     target.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }));
@@ -150,6 +185,87 @@ describe('saving', () => {
     it('does not lose the word when something else happens first', () => {
       window.dispatchEvent(new Event('pointerdown'));
       expect(highlighted()).toEqual(['two']);
+    });
+  });
+
+  describe('selecting text', () => {
+    let doc: Document;
+    const wait = () => new Promise((r) => setTimeout(r, 10));
+    const popup = () => outlet.querySelector<HTMLElement>('.selection-popup')!;
+    const selected = () => doc.getSelection()!.toString();
+    beforeEach(async () => {
+      const frame = outlet.querySelector('iframe')!;
+      doc = frame.contentDocument!;
+      doc.body.innerHTML = '<p>One two three</p>';
+      // jsdom has no layout
+      const { Range } = frame.contentWindow as Window & typeof globalThis;
+      Range.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 10, 10);
+      doc
+        .getSelection()!
+        .setBaseAndExtent(doc.querySelector('p')!.firstChild!, 4, doc.querySelector('p')!.firstChild!, 7);
+      doc.body.dispatchEvent(new MouseEvent('mouseup', { detail: 1, bubbles: true }));
+      await wait();
+    });
+
+    it('offers colours without changing anything', () => {
+      expect(popup().hidden).toBe(false);
+      expect(selected()).toBe('two');
+      expect(saveButton().disabled).toBe(true);
+    });
+
+    it('highlights in the colour that is clicked, undoably', () => {
+      const save = vi.spyOn(apiClient, 'saveAnnotations').mockResolvedValue({ ok: true });
+      popup().querySelector<HTMLButtonElement>('[aria-label="Highlight pink"]')!.click();
+      expect(popup().hidden).toBe(true);
+      pressSave(window);
+      expect(save.mock.calls[0][1][0]).toMatchObject({ type: 'highlight', color: 'pink', text: 'two' });
+      expect(outlet.querySelector<HTMLButtonElement>('[aria-label="Undo"]')!.disabled).toBe(false);
+    });
+
+    it('keeps the offer while an earlier save finishes', async () => {
+      let finish!: (value: { ok: boolean }) => void;
+      vi.spyOn(apiClient, 'saveAnnotations').mockReturnValue(new Promise((resolve) => (finish = resolve)));
+      edit();
+      pressSave(window);
+      finish({ ok: true });
+      await wait();
+      expect(notice()).toBe('Saved');
+      expect(popup().hidden).toBe(false);
+    });
+
+    it('offers colours for a selection made without a pointer', async () => {
+      doc.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await wait();
+      doc.getSelection()!.selectAllChildren(doc.querySelector('p')!);
+      doc.dispatchEvent(new Event('selectionchange'));
+      await new Promise((r) => setTimeout(r, 350));
+      expect(popup().hidden).toBe(false);
+    });
+
+    it('offers colours after a long press, which cancels the pointer', async () => {
+      const settle = () => new Promise((r) => setTimeout(r, 350));
+      doc.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      doc.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      doc.getSelection()!.selectAllChildren(doc.querySelector('p')!);
+      await settle();
+      expect(popup().hidden).toBe(true);
+      doc.body.dispatchEvent(new Event('pointercancel', { bubbles: true }));
+      await settle();
+      expect(popup().hidden).toBe(false);
+    });
+
+    it('is dismissed with Escape', () => {
+      doc.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(popup().hidden).toBe(true);
+      expect(selected()).toBe('');
+      expect(saveButton().disabled).toBe(true);
+    });
+
+    it('is dismissed by clicking elsewhere', () => {
+      popup().dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      expect(popup().hidden).toBe(false);
+      outlet.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      expect(popup().hidden).toBe(true);
     });
   });
 
